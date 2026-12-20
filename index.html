@@ -3575,7 +3575,7 @@ function mobileProps(kind,el,rows,shown){ if(!pmNarrow()) return; el.classList.a
   S.pcat="all"; const N=S._pcatN||{}, C="all";
   const tiles=true?'':'<div class="me-cc">'+[["all","🏀","All props"],["streak","🔥","Streaks"],["value","🤑","Value"],["soft","🎯","Soft spots"]].map((t,k)=>'<button type="button" class="me-c'+(C===t[0]?' on':'')+'" data-pcat="'+t[0]+'" style="animation-delay:'+(0.05+k*0.07)+'s"><strong>'+(N[t[0]]!=null?N[t[0]]:0)+'</strong><span class="emo">'+t[1]+'</span><small>'+t[2]+'</small></button>').join("")+'</div>';
   const sorts=cs?'':'<div class="me-sort"><small>sort</small>'+[["score:-1","Chance"],["ev:-1","+EV"],["edge:-1","Edge"],["l10:-1","L10"],["stk:-1","Streak"]].map(o=>'<button type="button" data-psort="'+o[0]+'" class="'+((S.sort.k+":"+(S.sort.d<0?-1:1))===o[0]?'on':'')+'">'+o[1]+'</button>').join("")+'</div>';
-  const head='<div class="pm-head">'+tiles+bar+sorts+chips+'<div class="pm-cnt"><span>'+rows.length+' prop'+(rows.length===1?'':'s')+' · '+esc(sortLbl)+'</span><span>grade · watch</span></div></div>';
+  const head='<div class="pm-head">'+tiles+bar+sorts+chips+'<div class="pm-cnt"><span>'+rows.length+' prop'+(rows.length===1?'':'s')+' · '+esc(sortLbl)+(S._thinN?' · '+S._thinN+' inactive or new hidden':'')+'</span><span>grade · watch</span></div></div>';
   // drop the desktop controls, move the Signals chips into the chip row, swap the table for compact rows
   const emo=el.querySelector(".emo-bar"); ["toolbar","cs-intro","csfilters"].forEach(c0=>el.querySelectorAll("."+c0).forEach(x=>x.remove()));
   el.querySelectorAll(":scope>.note").forEach(x=>{ if(/props match/.test(x.textContent)) x.remove(); });
@@ -3663,6 +3663,7 @@ function renderProps(){
     else { const b=bestProp(p); if(b) rows.push(mkRow(p,b.m,b.line,b.src,b.side)); }
   }
   try{ ceApplyPF(rows); }catch(e){ try{ console.error("pf",e); }catch(_){} }
+  { const n0=rows.length; for(let i=rows.length-1;i>=0;i--) if(ceThin(rows[i].p)) rows.splice(i,1); S._thinN=n0-rows.length; }
   if(S.sort.k==="tip") S.sort={k:"score",d:-1};
   const k=S.sort.k, d=S.sort.d;
   if(k==="score") rows.forEach(r=>{ try{ const e=estFor(r); if(e!=null) r.score=e; }catch(_){} }); // sort by the same chance the rows show
@@ -4328,9 +4329,13 @@ const WIN_LABEL={l5:"L5",l10:"L10",l20:"L20",h2h:"H2H",szn:"This szn",prev:"Last
 function cheatStamp(){ // the JSON parts are the costly bit: rebuild them once per task, not on every call (this ran thousands of times per redraw)
   let J=S._csJ; if(!J){ J=S._csJ=JSON.stringify(S.lineOverride||{})+"|"+JSON.stringify(S.prices||{}); setTimeout(()=>{ S._csJ=null; },0); }
   return [S.date,S.board&&S.board.updatedAt,S.players.length,S.primary,(S.books||[]).join(),S.disp&&S.disp.po,J].join("|"); }
+// players we shouldn't feature: under 10 games of history, or no game in the last 14 days (injured, inactive, just arrived)
+function ceThin(p){ try{ if(!p) return false; if(p._thin&&p._thin.d===S.date) return p._thin.v; const g=played(p); let v=g.length<10;
+    if(!v&&g[0]&&g[0].d&&S.date){ const days=(Date.parse(S.date+"T12:00:00Z")-Date.parse(String(g[0].d).slice(0,10)+"T12:00:00Z"))/864e5; v=days>14; }
+    p._thin={d:S.date,v}; return v; }catch(e){ return false; } }
 function cheatRows(cfg){ const k=JSON.stringify(cfg||S.cs)+"#"+cheatStamp(), M=S._crm||(S._crm={});
   if(M.st!==cheatStamp()){ S._crm={st:cheatStamp()}; }
-  const C=S._crm; if(C[k]) return C[k].slice(); const v=cheatRows0(cfg); C[k]=v; return v.slice(); }
+  const C=S._crm; if(C[k]) return C[k].slice(); const v=cheatRows0(cfg).filter(r=>!ceThin(r.p)); C[k]=v; return v.slice(); }
 function cheatRows0(cfg){
   const c=Object.assign({},CS_DEFAULT,cfg||S.cs), out=[];
   for(const p of S.players){
