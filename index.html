@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Courtside Edge</title>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Courtside Edge</title><style id="ce-boot">html{background:#070a14}html:not(.ce-ready) body{opacity:0}html.ce-ready body{transition:opacity .18s ease}</style><script>setTimeout(function(){document.documentElement.classList.add("ce-ready")},3500)</script>
 <style>/* drag-the-line chart removed: it caught scrolls on phones */ .ceh-cv,.cep-cv,.mc-cvw{display:none!important}
 .ceg-back{display:inline-flex;align-items:center;gap:4px;margin:0 0 10px;padding:8px 14px;min-height:40px;border-radius:20px;border:1px solid var(--line);background:rgba(12,18,34,.9);color:var(--ink);font:600 14px var(--body);cursor:pointer}
 .ceg-intop{margin:4px 0 12px!important}
@@ -7948,7 +7948,7 @@ function maybeRecord(){
 function loadRecords(){
   if(S._recLoad) return; S._recLoad=1;
   if(S.db&&S.mode!=="static"){ try{ S.db.collection("record").limit(400).onSnapshot(s=>{ const my=S._rcSeq=(S._rcSeq||0)+1; Promise.all(s.docs.map(x=>hyd(thaw(x.data())).then(v=>v?Object.assign({id:x.id},v):null))).then(all=>{ if(my!==S._rcSeq) return; recSet(splitRecs(all.filter(Boolean))); recLoaded(); maybeRecord(); maybeGradeSrc(); gradePast(); }); }, e=>{ S.records=S.records||[]; renderRecord(); }); return; }catch(e){} }
-  fetch("data/record.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(j=>{ recSet(splitRecs(Array.isArray(j)?j:[])); recLoaded(); }).catch(()=>{ S.records=[]; renderRecord(); });
+  fetch("data/record.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(j=>{ S._recOK=1; recSet(splitRecs(Array.isArray(j)?j:[])); recLoaded(); }).catch(()=>{ S._recOK=1; S.records=[]; renderRecord(); });
 }
 function slumpOn(rs){ // shooting slump: 4 straight nights with no Heat Check hit; clears after 2 nights with a hit
   const asc=(rs||[]).filter(r=>(r.top||[]).length).sort((x,y)=>(x.date||x.id).localeCompare(y.date||y.id));
@@ -9049,7 +9049,7 @@ document.addEventListener("webkitfullscreenchange",()=>{ if(!fsEl()&&S._fsWas&&i
   let on=0; try{ on=+storeGet("ce_focus",0)||0; }catch(e){} setFocus(!!on); }
 
 initDb();
-loadLiveStatic(); setInterval(loadLiveStatic, 90000); setTimeout(rtPoll,4000); setInterval(rtPoll,40000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) rtPoll(); });
+loadLiveStatic(); setInterval(loadLiveStatic, 90000); [400,1200,2500,4000].forEach(t=>setTimeout(rtPoll,t)); setInterval(rtPoll,40000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) rtPoll(); });
 
 // ===== Ap72 Home hero: the live Heat Check pick, Last 5, drag-the-line, the three picks above The case =====
 function ceHero(TT,top,spot){
@@ -10125,7 +10125,7 @@ function ceSlcCells(TT,top){
     let wa=""; try{ const h=ceWorth(top), m=h&&h.match(/<div class="cw-row">([\s\S]*)<\/div><\/section>$/); if(m) wa='<p class="slc-k2">Worth a look</p><div class="slc-wa">'+m[1]+'</div>'; }catch(e){}
     C.push({id:"sc",e:"📼",lab:"Scouting",big:String(outs.length),sup:"OUT",sub:mv.length+" line move"+(mv.length===1?"":"s"),x:wa+(outs.length||mv.length?'<p class="slc-k2">Out & moving</p>'+x:'')+go('data-go="scoutrep"','Scouting report ›'),cls:"slc-ink"}); }
   // 05 Record
-  { let big="—",sup="",sub="no graded nights yet",x='<p>The record fills in after the first graded night.</p>';
+  { let big="—",sup="",sub=(S.mode==="static"&&!S._recOK)?"loading…":"no graded nights yet",x='<p>The record fills in after the first graded night.</p>';
     try{ const all=recTotals(S.records||[]); if(all.top[1]){ const w=all.top[0], l=all.top[1]-w; big=String(Math.round(w/all.top[1]*100)); sup="%"; sub="season "+w+"–"+l;
       const R=(S.records||[]).slice().sort((a,b)=>String(b.date||b.id).localeCompare(String(a.date||a.id))), t10=recTotals(R.slice(0,10)), lr=R[0], tl=lr?recTotals([lr]):null;
       x='<div class="slc-rs"><span><small>Season</small><b>'+w+'–'+l+'</b></span>'+(t10.top[1]?'<span><small>Last 10 nights</small><b>'+t10.top[0]+'–'+(t10.top[1]-t10.top[0])+'</b></span>':'')+(tl&&tl.top[1]?'<span><small>'+esc((lr.date||lr.id)===shiftDate(S.date,-1)?"Last night":fmtDate(lr.date||lr.id))+'</small><b>'+tl.top[0]+'–'+(tl.top[1]-tl.top[0])+'</b><em class="cer-dots">'+(lr.top||[]).map(z=>'<i class="'+(z.r==="hit"?'hit':z.r==="miss"?'miss':'push')+'"></i>').join("")+'</em></span>':'')+'</div>'; } }catch(e){}
@@ -13219,4 +13219,4 @@ html[data-theme="light"] body.msearch header #searchBox .suggs{background:#fff}
   function start(){ sched(); new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var m=ms[i]; if(m.type==="attributes") sched(m.target); else sched(m.target.nodeType===1?m.target:m.target.parentElement); } }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class","hidden"]});
     window.addEventListener("resize",function(){ sched(); }); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ sched(); }); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start); else start();
-})();</script><script id="ce-sw">try{ if("serviceWorker" in navigator && location.protocol==="https:") window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }catch(e){}</script></body></html>
+})();</script><script id="ce-sw">try{ if("serviceWorker" in navigator && location.protocol==="https:") window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }catch(e){}</script><script>requestAnimationFrame(function(){requestAnimationFrame(function(){document.documentElement.classList.add("ce-ready")})})</script></body></html>
