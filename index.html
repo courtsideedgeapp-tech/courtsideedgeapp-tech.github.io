@@ -9184,11 +9184,10 @@ function ceGamesTop(all){
   const sn=r=>{ const ln=String(r.name||"").split(" "); return ln.length>1?ln[0][0]+". "+ln.slice(1).join(" "):ln[0]; };
   const pick=x=>{ const h=pool.find(r=>String(r.p.gameId)===String(x.id));
     if(h){ let e=h.est; if(e==null){ try{ e=estFor(h); }catch(_){} } const gr=gradeOf(e);
-      return '<span class="sq-p hc"><small>🔥 Heat Check</small><b>'+esc(sn(h))+'</b><em>'+esc((h.side==="under"?"U ":"O ")+h.line+" "+MKTS[h.m].short)+'</em>'+(gr?'<i class="grd '+gradeCls(gr)+'">'+gr+'</i>':'')+'</span>'; }
+      return '<span class="sq-p hc"><span>🔥</span><b>'+esc(sn(h))+'<small>'+esc((h.side==="under"?"U ":"O ")+h.line+" "+MKTS[h.m].short)+'</small></b>'+(gr?'<i class="grd '+gradeCls(gr)+'">'+gr+'</i>':'')+'</span>'; }
     const v=BV.find(r=>String(r.p.gameId)===String(x.id));
-    if(v) return '<span class="sq-p sq-pv"><small>💰 Best value</small><b>'+esc(sn(v))+'</b><em>'+esc((v.side==="under"?"U ":"O ")+v.line+" "+MKTS[v.m].short)+'</em><i class="sq-ev">'+esc(am(v.odds))+' · +'+Math.round(v.ev*100)+'% EV</i></span>';
-    return '<span class="sq-p sq-p0"><small>No priced edge yet</small></span>'; };
-  // an absence matters when the player was playing recently (a season-long injury is already in the line)
+    if(v) return '<span class="sq-p"><span>🎯</span><b>'+esc(sn(v))+'<small>'+esc((v.side==="under"?"U ":"O ")+v.line+" "+MKTS[v.m].short)+'</small></b><i class="sq-ev">+'+Math.round(v.ev*100)+'% EV</i></span>';
+    return ''; };
   const ppg=nm=>{ const k=nmKey(nm), q=(S.players||[]).find(p=>nmKey(p.name||"")===k); if(!q) return 0; try{ const g=played(q).slice().sort((a,b)=>String(b.d).localeCompare(String(a.d))).slice(0,20); if(!g.length) return 0;
     if((Date.parse(S.date)-Date.parse(String(g[0].d).slice(0,10)))/864e5>21) return 0; return g.reduce((a,b)=>a+(+b.pts||0),0)/g.length; }catch(_){ return 0; } };
   const lastNm=nm=>{ const w=String(nm).replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i,"").split(" "); return w[w.length-1]; };
@@ -9204,9 +9203,11 @@ function ceGamesTop(all){
     const sc=(st!=="pre"&&L&&L.away!=null)?[lvS(L.away),lvS(L.home)]:null;
     const mid=st==="pre"?esc(x.tip?fmtTip(x.tip).replace(" ET",""):""):st==="live"?'<span class="ceg-lv">● '+esc((L&&(L.short||L.detail))||"Live")+'</span>':'Final';
     const tm=(sd,v)=>'<span class="sq-t"><b>'+esc(x[sd].abbr)+'</b><small>'+esc(v!=null?String(v):(x[sd].record||""))+'</small></span>';
-    const chips=[fv?'<span>'+esc(fv)+'</span>':'',t2!=null?'<span>O/U '+t2+'</span>':''].filter(Boolean).join("");
+    const pc=(()=>{ try{ const A=trkTeam(x.away.abbr), H=trkTeam(x.home.abbr), lg=trkLgPace(); if(!A||!H||lg==null) return ''; const gp=(A.pace+H.pace)/2, d=gp-lg;
+      return d>=1.5?'<span class="pc up">⚡ Fast '+fx(gp)+'</span>':d<=-1.5?'<span class="pc dn">🐢 Slow '+fx(gp)+'</span>':'<span class="pc">Pace '+fx(gp)+'</span>'; }catch(_){ return ''; } })();
+    const chips=[fv?'<span>'+esc(fv)+'</span>':'',t2!=null?'<span>O/U '+t2+'</span>':'',pc].filter(Boolean).join("");
     const tags=[e?'<span class="hc">🔥 '+e+'</span>':'',no?'<span class="out">🚑 '+no+'</span>':''].filter(Boolean).join("");
-    return '<button type="button" class="ceg-sq'+(k===i?' on':'')+'" data-cegi="'+k+'" style="--ca:'+col(x.away.abbr)+';--ch:'+col(x.home.abbr)+'"><span class="sq-tip">'+mid+'</span>'+tm("away",sc&&sc[0])+tm("home",sc&&sc[1])+(chips?'<span class="sq-c">'+chips+'</span>':'')+(S.ceGiOpen?'':pick(x)+why(x))+(tags?'<span class="sq-g">'+tags+'</span>':'')+'</button>'; };
+    return '<button type="button" class="ceg-sq'+(k===i?' on':'')+'" data-cegi="'+k+'" style="--ca:'+col(x.away.abbr)+';--ch:'+col(x.home.abbr)+'"><span class="sq-tip">'+mid+'</span>'+tm("away",sc&&sc[0])+tm("home",sc&&sc[1])+(chips?'<span class="sq-c">'+chips+'</span>':'')+(S.ceGiOpen?'':pick(x))+(tags?'<span class="sq-g">'+tags+'</span>':'')+'</button>'; };
   const ins=[];
   const by=(f,desc)=>all.slice().filter(x=>f(x)!=null).sort((a,b)=>desc?f(b)-f(a):f(a)-f(b))[0];
   const ht=by(tot,true); if(ht) ins.push(["📈","Highest total",ht.away.abbr+" @ "+ht.home.abbr+" · "+tot(ht),all.indexOf(ht)]);
@@ -11181,16 +11182,11 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-c,.sq-g{display:flex;flex-wrap:wrap;gap:4px;align-self:end}
 .sq-c span,.sq-g span{font:400 13px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:999px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1)}
 .sq-g .hc{color:var(--warm72);border-color:rgba(255,192,97,.45)}.sq-g .out{color:#fca5a5}
-.sq-p{display:grid;grid-template-columns:1fr auto;grid-template-areas:"k k" "n g" "l g";column-gap:8px;padding:8px 9px;border-radius:10px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.1);min-width:0}
-.sq-p small{grid-area:k;font:600 10.5px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:#aeb6c8;margin-bottom:3px}
-.sq-p.hc small{color:var(--warm72)}.sq-p.hc{border-color:rgba(255,192,97,.35)}
-.sq-p b{grid-area:n;font:700 15px/1.15 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sq-p em{grid-area:l;font:500 12.5px/1.3 'JetBrains Mono',monospace;font-style:normal;color:#dfe4ee;white-space:nowrap}
-.sq-p .grd{grid-area:g;align-self:center;font-style:normal}.sq-p .sq-ev{grid-area:g;align-self:center;font:600 12px/1.2 'JetBrains Mono',monospace;font-style:normal;color:#86efac;text-align:right;white-space:nowrap}
-.sq-p.sq-pv{grid-template-areas:"k" "n" "l" "g";grid-template-columns:1fr}.sq-p.sq-pv .sq-ev{text-align:left;margin-top:3px}
-.sq-p0{grid-template-areas:"k";opacity:.7}.sq-p0 small{margin:0}
-.sq-w{font:500 12.5px/1.35 var(--body);color:#d6dbe6}
-html[data-theme="light"] .sq-p em,html[data-theme="light"] .sq-w{color:#eef0f6}
+.sq-p{display:flex;align-items:center;gap:6px;min-width:0;font:600 13.5px/1.25 var(--body);color:#ffc89a}
+.sq-p b{font-weight:600;min-width:0;flex:1;overflow-wrap:anywhere}.sq-p b small{display:block;font:500 12px/1.3 'JetBrains Mono',monospace;color:#e6e9f0;white-space:nowrap}
+.sq-p .grd{flex:none;font-style:normal;transform:scale(.8);transform-origin:right center}
+.sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
+.sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 @media (min-width:700px){.ceg-sqs{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 html[data-theme="light"] .ceg-sq{background:linear-gradient(160deg,color-mix(in srgb,var(--ca) 72%,#0b1020) 0 50%,color-mix(in srgb,var(--ch) 72%,#0b1020) 50% 100%)}
 html[data-theme="light"] .cgh{background:#fff}
