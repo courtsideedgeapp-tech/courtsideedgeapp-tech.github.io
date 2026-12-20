@@ -3449,7 +3449,7 @@ function mkRow(p,m,line,src,side){
     l5:h5.r,l10:h10.r,l20:h20.r,l5n:h5.n,l10n:h10.n,l20n:h20.n,l5h:h5.h,l10h:h10.h,l20h:h20.h,prev:hp.r,prevn:hp.n,prevh:hp.h,h2h:hh.r,h2hn:hh.n,dv,dvr:dv?(side==="over"?dv.rank:-dv.rank):null,
     proj:pj, pdiff:pj==null?null:(side==="over"?pj-line:line-pj), odds:bp?bp.odds:null, book:bp?bp.book:null,
     csAvg:(()=>{ const g=curGames(p); return g.length?avg(g.map(MKTS[m].f)):null; })(), csN:curGames(p).length, lsAvg:(()=>{ const g=prevGames(p); return g.length>=5?avg(g.map(MKTS[m].f)):null; })(),
-    stk:streak(p,m,line,side), tf:tonightF(p,m), score:(()=>{ if(!S._legacy){ const sp=sideProb(p,m,line,side); if(sp&&sp.v===2) return sp.est; } const a10=hitT(p,m,line,"l10",side), a5=hitT(p,m,line,"l5",side), a20=hitT(p,m,line,"l20",side); return a10.n>=5?(.4*(a10.r??0)+.3*(a5.r??0)+.3*(a20.r??0)):((blendProb(p,m,line,side)??0)*0.95); })()};
+    stk:streak(p,m,line,side), tf:tonightF(p,m), score:(()=>{ if(!S._legacy){ const sp=sideProb(p,m,line,side); if(sp&&sp.est!=null) return sp.est; } const a10=hitT(p,m,line,"l10",side), a5=hitT(p,m,line,"l5",side), a20=hitT(p,m,line,"l20",side); return a10.n>=5?(.4*(a10.r??0)+.3*(a5.r??0)+.3*(a20.r??0)):((blendProb(p,m,line,side)??0)*0.95); })()};
 }
 function hrCell(x,cls){ return '<td'+(cls?' class="'+cls+'"':'')+'><span class="hr '+hrClass(x)+'">'+pct(x)+'</span></td>'; }
 // this-season hit rate; below a fair sample it shows the raw count (muted) and last season's rate as a guide
@@ -9823,7 +9823,7 @@ function ceStrip(){
 }
 function ceClosest(top){
   const seen=new Set((top||[]).map(r=>r.pid)), C=[];
-  for(const p of (S.players||[])){ if(isOut(p)||seen.has(p.pid)) continue; let b=null; try{ b=bestProp(p); }catch(e){} if(!b) continue; let r=null; try{ r=mkRow(p,b.m,b.line,b.src,b.side); }catch(e){} if(r&&r.score!=null) C.push(r); }
+  for(const p of (S.players||[])){ if(isOut(p)||seen.has(p.pid)||ceThin(p)) continue; let b=null; try{ b=bestProp(p); }catch(e){} if(!b) continue; let r=null; try{ r=mkRow(p,b.m,b.line,b.src,b.side); }catch(e){} if(r&&r.score!=null) C.push(r); }
   C.forEach(r=>{ r._need=r.odds!=null?impl(r.odds):null; r._edge=r._need!=null?r.score-r._need:null;
     let why="no market price"; try{ if(r.odds!=null){ if(+r.odds<ENG.hcJuice) why="price too steep"; else if(r._edge<ENG.minEdge) why="edge too thin"; else if(r.score<ENG.minEst) why="chance under the bar"; else why="failed a model check"; } }catch(e){} r._why=why; });
   return C.filter(r=>r._edge!=null).sort((a,b)=>b._edge-a._edge).slice(0,3);
@@ -9992,7 +9992,7 @@ function ceSlcCells(TT,top){
     C.push({id:"gm",e:"🏀",lab:"Games",big,sup,sub,x:(rows?'<div class="slc-gl">'+rows+'</div>':'<p>No games on this slate.</p>')+go('data-go="games"',(games.length>5?'All '+games.length+' games ›':'Games ›')),cls:"slc-court"}); }
   // 03 Props
   { const n=(S.players||[]).filter(p=>p.props&&Object.keys(p.props).length&&!isOut(p)).length;
-    let wh=""; try{ const C2=[], seen=new Set((top||[]).map(r=>r.pid)); for(const p of (S.players||[])){ if(isOut(p)||seen.has(p.pid)) continue; let b=null; try{ b=bestProp(p); }catch(e){} if(!b) continue; let r=null; try{ r=mkRow(p,b.m,b.line,b.src,b.side); }catch(e){} if(r&&r.score!=null) C2.push(r); }
+    let wh=""; try{ const C2=[], seen=new Set((top||[]).map(r=>r.pid)); for(const p of (S.players||[])){ if(isOut(p)||seen.has(p.pid)||ceThin(p)) continue; let b=null; try{ b=bestProp(p); }catch(e){} if(!b) continue; let r=null; try{ r=mkRow(p,b.m,b.line,b.src,b.side); }catch(e){} if(r&&r.score!=null) C2.push(r); }
       wh=C2.sort((a,b)=>b.score-a.score).slice(0,4).map(r=>'<button type="button" class="slc-p" data-pl="'+esc(r.pid)+'" data-m="'+r.m+'" style="--tc:'+(TEAM_COL[r.team]||"#445")+'"><b>'+esc(ceSlcShort(r.name))+'</b><small>'+esc(ceSlcMk(r))+'</small><strong>'+Math.round(r.score*100)+'%</strong>'+gradeB(r.score)+'</button>').join(""); }catch(e){}
     let best=null; try{ best=cheatRows({hr:0.6,win:"l10"}).filter(r=>r.kind!=="alt"&&r.edge!=null&&!isOut(r.p)).sort((a,b)=>b.edge-a.edge)[0]; }catch(e){}
     C.push({id:"pr",e:"🤑",lab:"Props",big:String(n),sup:"",sub:best?"best edge +"+Math.round(best.edge*100)+" · "+ceSlcShort(best.name):"players on the board",x:(wh?'<p class="slc-k2">Most likely tonight · outside the Heat Check</p><div class="slc-pl">'+wh+'</div>':'<p>Props land with tonight\'s lines.</p>')+go('data-go="props"','Props ›'),cls:"slc-deep"}); }
