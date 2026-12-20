@@ -3489,7 +3489,8 @@ function pmRow(r,i,kind){ const side=r.kind==="alt"?"over":r.side, alt=r.kind===
   return '<div class="pm-r me-pr mp" data-i="'+i+'" tabindex="0" role="button" aria-expanded="false" style="--tc:'+(TEAM_COL[r.team]||"#445")+'">'+
     '<div class="mp-l"><span class="mp-t1">'+(em?'<i class="emo">'+em+'</i>':'')+'<b class="'+(()=>{ const L=(ini+last).length; return L<=9?"nm-xl":L<=12?"nm-l":L<=15?"nm-m":"nm-s"; })()+'"><span class="me-in">'+esc(ini)+'</span>'+esc(last)+'</b>'+statusTag(r.p)+'</span>'+
     '<small class="mp-m">'+esc(ln+" "+(M.short||"").toLowerCase())+(tip?' · '+esc(tip):'')+(szT?' · '+esc(szT.replace(" · ","")):'')+' · L5 '+esc(l5)+l5f+'</small>'+
-    '<span class="me-pb"><i style="width:'+(pc||0)+'%"></i><em>'+(pc!=null?pc+'%':'—')+'</em></span></div>'+
+    '<span class="me-pb"><i style="width:'+(pc||0)+'%"></i><em>'+(pc!=null?pc+'%':'—')+'</em></span>'+(()=>{ try{ const bp=bestPrice(r.p,r.m,r.line,side); if(!bp||bp.odds==null) return '<span class="mp-px nop">no book line yet</span>'; const ev=est!=null?est*dec(bp.odds)-1:null, cls=ev==null?'':ev>=0.02?' up':ev<=-0.02?' dn':' ev0';
+      return '<span class="mp-px'+cls+'"><b>'+esc(am(bp.odds))+'</b>'+(ev!=null?' · '+(ev>0?'+':ev<0?'−':'')+Math.abs(Math.round(ev*100))+'% EV':'')+'</span>'; }catch(e){ return ''; } })()+'</div>'+
     '<span class="mp-g '+gC+'" title="'+(pc!=null?'Our chance to hit: '+pc+'%':'No grade yet')+'">'+esc(gL||"—")+'</span>'+
     '<button type="button" class="me-w mp-w'+(on?' on':'')+'" data-star="'+esc(r.pid)+'|'+r.m+'|'+r.line+'|'+side+'" aria-pressed="'+on+'" aria-label="'+(on?'Remove from watchlist':'Add to watchlist')+'">'+(on?'★ Watching':'+ Watchlist')+'</button>'+
     '<div class="pm-x" hidden></div></div>'; }
@@ -3570,10 +3571,10 @@ function mobileProps(kind,el,rows,shown){ if(!pmNarrow()) return; el.classList.a
   const nAct=pmCount(kind);
   const bar='<div class="pm-bar">'+gSel+mSel+'<button type="button" class="pm-fb'+(nAct?' on':'')+'" id="pmF">⚙ Filters'+(nAct?' <b>'+nAct+'</b>':'')+'</button></div>';
   const chips='<div class="pm-chips" id="pmChips">'+pmActive(kind).join("")+'</div>';
-  const sortLbl=cs?(({score:"best overall",rate:"hit rate",edge:"edge",streak:"streak",odds:"payout",proj:"projection gap"})[S.cs.sort]||S.cs.sort):(({score:"our chance",edge:"edge",tip:"tip time",stk:"streak",mins:"minutes",l10:"L10 hit rate",l5:"L5 hit rate",l20:"L20 hit rate",h2h:"hit rate vs opp",pdiff:"projection",dvr:"matchup",line:"line",name:"name"})[S.sort.k]||"");
+  const sortLbl=cs?(({score:"best overall",rate:"hit rate",edge:"edge",streak:"streak",odds:"payout",proj:"projection gap"})[S.cs.sort]||S.cs.sort):(({score:"our chance",ev:"expected value",edge:"edge",tip:"tip time",stk:"streak",mins:"minutes",l10:"L10 hit rate",l5:"L5 hit rate",l20:"L20 hit rate",h2h:"hit rate vs opp",pdiff:"projection",dvr:"matchup",line:"line",name:"name"})[S.sort.k]||"");
   S.pcat="all"; const N=S._pcatN||{}, C="all";
   const tiles=true?'':'<div class="me-cc">'+[["all","🏀","All props"],["streak","🔥","Streaks"],["value","🤑","Value"],["soft","🎯","Soft spots"]].map((t,k)=>'<button type="button" class="me-c'+(C===t[0]?' on':'')+'" data-pcat="'+t[0]+'" style="animation-delay:'+(0.05+k*0.07)+'s"><strong>'+(N[t[0]]!=null?N[t[0]]:0)+'</strong><span class="emo">'+t[1]+'</span><small>'+t[2]+'</small></button>').join("")+'</div>';
-  const sorts=cs?'':'<div class="me-sort"><small>sort</small>'+[["score:-1","Chance"],["edge:-1","Edge"],["l10:-1","L10"],["stk:-1","Streak"],["pdiff:-1","Proj gap"]].map(o=>'<button type="button" data-psort="'+o[0]+'" class="'+((S.sort.k+":"+(S.sort.d<0?-1:1))===o[0]?'on':'')+'">'+o[1]+'</button>').join("")+'</div>';
+  const sorts=cs?'':'<div class="me-sort"><small>sort</small>'+[["score:-1","Chance"],["ev:-1","+EV"],["edge:-1","Edge"],["l10:-1","L10"],["stk:-1","Streak"]].map(o=>'<button type="button" data-psort="'+o[0]+'" class="'+((S.sort.k+":"+(S.sort.d<0?-1:1))===o[0]?'on':'')+'">'+o[1]+'</button>').join("")+'</div>';
   const head='<div class="pm-head">'+tiles+bar+sorts+chips+'<div class="pm-cnt"><span>'+rows.length+' prop'+(rows.length===1?'':'s')+' · '+esc(sortLbl)+'</span><span>grade · watch</span></div></div>';
   // drop the desktop controls, move the Signals chips into the chip row, swap the table for compact rows
   const emo=el.querySelector(".emo-bar"); ["toolbar","cs-intro","csfilters"].forEach(c0=>el.querySelectorAll("."+c0).forEach(x=>x.remove()));
@@ -3665,6 +3666,7 @@ function renderProps(){
   if(S.sort.k==="tip") S.sort={k:"score",d:-1};
   const k=S.sort.k, d=S.sort.d;
   if(k==="score") rows.forEach(r=>{ try{ const e=estFor(r); if(e!=null) r.score=e; }catch(_){} }); // sort by the same chance the rows show
+  if(k==="ev") rows.forEach(r=>{ r.ev=null; try{ const sd=r.kind==="alt"?"over":r.side, e=estFor(Object.assign({},r,{side:sd})), bp=bestPrice(r.p,r.m,r.line,sd); if(e!=null&&bp&&bp.odds!=null) r.ev=e*dec(bp.odds)-1; }catch(_){} });
   rows.sort((a,b)=>{ const x=a[k], y=b[k]; if(x==null) return 1; if(y==null) return -1; return (x>y?1:x<y?-1:0)*d; });
   const emoBar=emoFilter(rows);
   const narrow=window.innerWidth<1000;
@@ -12984,7 +12986,7 @@ html[data-theme="light"] .mc-chw .chart .lineh{border-top-color:#e0a400!importan
 .mc-chw .chartwrap{padding:8px 8px 4px}
 .mc-tip{margin:0;font:500 11px var(--body);color:var(--muted)}
 </style>
-<meta name="color-scheme" content="dark light"><style id="ce-scheme">:root{color-scheme:dark!important}html[data-theme="light"]{color-scheme:light!important}#slcGrid .slc-big{line-height:1.06!important;overflow:clip!important;overflow-clip-margin:8px;padding-block:1px}</style><style id="ce-hcnobars">@media (max-width:899px){#slcGrid .slc-c:not(.on) .ss-bars{display:none!important}}.slc-sub.ssh .ss-l5>*:first-child{white-space:nowrap;flex:none}</style><style id="ce-hcbars">.slc-sub.ssh .ss-l5{display:flex;align-items:baseline;gap:8px;width:100%;margin-top:4px;font:700 11.5px/1.2 var(--mono,system-ui)}.slc-sub.ssh .ss-l5 b{font-weight:800;letter-spacing:.04em}.slc-sub.ssh .ss-l5 em{font-style:normal;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+<meta name="color-scheme" content="dark light"><style id="ce-scheme">:root{color-scheme:dark!important}html[data-theme="light"]{color-scheme:light!important}#slcGrid .slc-big{line-height:1.06!important;overflow:clip!important;overflow-clip-margin:8px;padding-block:1px}</style><style id="ce-ev">.mp-px{display:block;margin-top:3px;font:500 11.5px/1.2 "JetBrains Mono",monospace;color:#aeb7c8;letter-spacing:.01em}.mp-px b{font-weight:700;color:#e8edf5}.mp-px.up{color:#4ade80}.mp-px.dn{color:#f87171}.mp-px.ev0{color:#aeb7c8}.mp-px.nop{color:#7d8799;font-style:italic}html[data-theme="light"] .mp-px b{color:#14161d}html[data-theme="light"] .mp-px.up{color:#15803d}html[data-theme="light"] .mp-px.dn{color:#b91c1c}</style><style id="ce-hcnobars">@media (max-width:899px){#slcGrid .slc-c:not(.on) .ss-bars{display:none!important}}.slc-sub.ssh .ss-l5>*:first-child{white-space:nowrap;flex:none}</style><style id="ce-hcbars">.slc-sub.ssh .ss-l5{display:flex;align-items:baseline;gap:8px;width:100%;margin-top:4px;font:700 11.5px/1.2 var(--mono,system-ui)}.slc-sub.ssh .ss-l5 b{font-weight:800;letter-spacing:.04em}.slc-sub.ssh .ss-l5 em{font-style:normal;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .slc-sub.ssh .ss-bars{position:relative;display:flex;align-items:flex-end;gap:4px;width:100%;height:46px;margin-top:2px}
 .slc-sub.ssh .ss-bars i{position:relative;flex:1;border-radius:5px 5px 2px 2px;background:rgba(20,8,0,.28)}
 .slc-sub.ssh .ss-bars i.h{background:linear-gradient(180deg,#fff7e6,#ffd9a0);box-shadow:0 2px 0 rgba(120,40,0,.35)}
