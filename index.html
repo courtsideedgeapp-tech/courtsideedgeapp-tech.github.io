@@ -8120,7 +8120,8 @@ function renderRecord(){
   const seg='<div class="seg rseg" role="tablist" aria-label="Pick type">'+[["all","All"],["top","🌡️ Heat Check"]].concat(TF_RETIRED?[]:[["tape","📼 Tape"],["pass","😈 Fades"]]).concat([["thr","⚡ Threat"],["soft","🧷 Soft lines"],["odd","🌀 Off script"]]).map(o=>'<button data-rcat="'+o[0]+'" aria-pressed="'+(S.recCat===o[0])+'">'+o[1]+'</button>').join("")+'</div>';
   let shareRow=""; if(S.board&&S.players.length){ let hasThr=false; try{ const P=recPicks(); hasThr=!!(P&&P.thr); }catch(e){}
     shareRow='<div class="rshare"><span class="lbl">📸 Share tonight</span><button class="btn shbtn" data-shcard="heat|1" aria-label="Share Heat Check card">🌡️ Heat Check card</button>'+(hasThr?'<button class="btn shbtn" data-shcard="threat|1" aria-label="Share Threat card">⚡ Threat card</button>':'')+'</div>'; }
-  el.innerHTML=(()=>{ try{ setTimeout(cePlayBind,0); return cePlay(rs,t); }catch(e){ try{ console.error("cePlay",e); }catch(_){} return ""; } })()+'<div class="home"><div class="thero"><div class="thero-t"><span class="lbl">Track record</span><h1>We grade <em>ourselves</em>.</h1><p>'+(pub?'Every night after the last game ends, Courtside Edge grades its Heat Check picks against the final box scores. Wins and losses both stay on the record. Nothing gets deleted. ':'Every night after the last game ends, Courtside Edge grades its own picks against the final box scores: the three Heat Check props, the fades and passes, a standard 3-leg Threat and every player\'s most likely prop. Wins and losses both stay on the record. Nothing gets deleted. <span class="rnote-fv" style="display:block;margin-top:6px">🔒 Only you see grades other than Heat Check.</span> ')+'<span class="rnote-fv">⚖️ From Dec 9 the fair price behind every pick is the average of every book posting the prop (DraftKings, bet365, FanDuel and the rest), not DraftKings alone. The record continues; nights from then on are marked.</span></p></div>'+
+  el.innerHTML=(()=>{ try{ setTimeout(cePlayBind,0); return cePlay(rs,t); }catch(e){ try{ console.error("cePlay",e); }catch(_){} return ""; } })()+
+    '<div class="home"><div class="thero"><div class="thero-t"><span class="lbl">Track record</span><h1>We grade <em>ourselves</em>.</h1><p>'+(pub?'Every night after the last game ends, Courtside Edge grades its Heat Check picks against the final box scores. Wins and losses both stay on the record. Nothing gets deleted. ':'Every night after the last game ends, Courtside Edge grades its own picks against the final box scores: the three Heat Check props, the fades and passes, a standard 3-leg Threat and every player\'s most likely prop. Wins and losses both stay on the record. Nothing gets deleted. <span class="rnote-fv" style="display:block;margin-top:6px">🔒 Only you see grades other than Heat Check.</span> ')+'<span class="rnote-fv">⚖️ From Dec 9 the fair price behind every pick is the average of every book posting the prop (DraftKings, bet365, FanDuel and the rest), not DraftKings alone. The record continues; nights from then on are marked.</span></p></div>'+
     '<div class="tstat"><button><b class="num">'+rs.length+'</b><span>nights graded</span></button><button><b class="num">'+(pub?pc(t.top):pc(t.likely))+'</b><span>'+(pub?'Heat Check picks hit':'most likely props hit')+'</span></button></div></div>'+shareRow+
     (S.records===null?'<div class="note">Loading the record…</div>':
     (()=>{ try{ return lastNightPill(true); }catch(e){ return ''; } })()+
@@ -9459,13 +9460,15 @@ function cePlay(rs,t){
       (today.length?today.slice(0,8).map(wrow).join(""):'<p class="cepl-e">Tap <b>+ Watchlist</b> on any pick and it lands here, graded against our number.</p>')+
       '<div class="cepl-bb"><button type="button" class="ceg-open" data-tool="check">Paste picks to grade →</button>'+(S.watch&&S.watch.length?'<button type="button" class="ce-more-b" data-cewatch="1">Full watchlist ›</button>':'')+'</div></div>'+
     (nights.length?'<div class="cepl-nts">'+nights.map(n=>'<div class="cepl-nt'+(n.win?' w':'')+'"><b>'+esc(n.rec)+'</b><span>'+esc(fmtDate(n.d).replace(/^\w+,\s*/,""))+'</span><small>'+esc(n.t)+'</small></div>').join("")+'</div>':'')+
+    '<div class="cesup"><button type="button" class="cesup-b suplink"><i>♥</i><span><b>Donate</b><small>Free during the beta · tips cover the data</small></span></button><a class="cesup-b fblink" href="#" target="_blank" rel="noopener"><i>💬</i><span><b>Feedback</b><small>Bugs, ideas, what to add next</small></span></a></div>'+
     '<h2 class="ces-h">📈 Every pick, graded</h2>'+
   '</section>';
 }
 function cePlayBind(){ const el=$("view-record"); if(!el) return;
   el.querySelectorAll(".cepl [data-pl]").forEach(b=>b.onclick=()=>openPlayer(b.dataset.pl,b.dataset.m));
   el.querySelectorAll(".cepl [data-tool]").forEach(b=>b.onclick=()=>runTool(b.dataset.tool));
-  el.querySelectorAll("[data-cewatch]").forEach(b=>b.onclick=()=>openWatch()); }
+  el.querySelectorAll("[data-cewatch]").forEach(b=>b.onclick=()=>openWatch());
+  try{ wireFeedback(); }catch(e){} }
 
 
 function ceStatusLine(top){
@@ -11246,6 +11249,12 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.cesup{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.cesup-b{display:flex;align-items:center;gap:10px;padding:12px;min-height:60px;border-radius:14px;border:1px solid rgba(255,192,97,.3);background:rgba(12,18,34,.9);color:var(--ink);text-decoration:none;text-align:left;cursor:pointer}
+.cesup-b i{font-style:normal;font-size:20px;color:#ff8a8a}.cesup-b:last-child i{color:inherit}
+.cesup-b b{display:block;font:400 20px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;color:var(--warm72)}
+.cesup-b small{display:block;margin-top:3px;font:500 11.5px/1.3 var(--body);color:var(--muted)}
+html[data-theme="light"] .cesup-b{background:#fff}
 .scr-none{margin:4px 2px 12px;font:500 13px/1.45 var(--body);color:var(--muted)}
 .cgx-in{margin:4px 0 12px}.cgx-in em{font:400 20px/1.05 var(--display)!important}
 .ceg-fr span.cx-close,.cgx-sub .cx-close{color:#ffc061!important;border-color:rgba(255,192,97,.5)!important}
