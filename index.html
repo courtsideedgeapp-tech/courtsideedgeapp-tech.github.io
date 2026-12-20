@@ -3479,7 +3479,7 @@ function pmRow(r,i,kind){ const side=r.kind==="alt"?"over":r.side, alt=r.kind===
   const nm=String(r.name||""), sp=nm.indexOf(" "), last=sp>0?nm.slice(sp+1):nm, ini=sp>0?nm[0]+". ":"";
   let em=""; try{ const bs=(badgesFor(r)||[]).filter(x=>!(TF_RETIRED&&EMO_HIDE.includes(x[0]))); em=bs.length?bs[0][0]:""; }catch(e){}
   if(!em){ if((r.stk||0)>=5) em="🔥"; else if(r.edge!=null&&r.edge>=0.05) em="🤑"; else if(r.dv&&r.dv.rank>r.dv.of*2/3) em="🎯"; }
-  const g=((S.board&&S.board.games)||[]).find(x=>String(x.id)===String(r.p.gameId)); const tip=g&&g.tip?fmtTip(g.tip).replace(" ET","").replace(" PM","").replace(" AM",""):"";
+  const g=((S.board&&S.board.games)||[]).find(x=>String(x.id)===String(r.p.gameId)); const tip=g&&g.tip&&(S.filterGame==="all"||!S.filterGame)&&S.tab!=="games"?fmtTip(g.tip).replace(" ET","").replace(" PM","").replace(" AM",""):"";
   const ln=M.yes?(side==="under"?"no":"yes"):(side==="under"?"u":"o")+(alt?(r.line+0.5)+"+":r.line);
   const l5=r.l5n?r.l5h+"/"+r.l5n:"—";
   let szT=""; try{ const sz=hit(r.p,r.m,r.line,"szn",side); if(sz&&sz.n) szT="Szn "+sz.h+"/"+sz.n+" · "; }catch(e){}
@@ -3573,7 +3573,7 @@ function mobileProps(kind,el,rows,shown){ if(!pmNarrow()) return; el.classList.a
   const sortLbl=cs?(({score:"best overall",rate:"hit rate",edge:"edge",streak:"streak",odds:"payout",proj:"projection gap"})[S.cs.sort]||S.cs.sort):(({score:"our chance",edge:"edge",tip:"tip time",stk:"streak",mins:"minutes",l10:"L10 hit rate",l5:"L5 hit rate",l20:"L20 hit rate",h2h:"hit rate vs opp",pdiff:"projection",dvr:"matchup",line:"line",name:"name"})[S.sort.k]||"");
   S.pcat="all"; const N=S._pcatN||{}, C="all";
   const tiles=true?'':'<div class="me-cc">'+[["all","🏀","All props"],["streak","🔥","Streaks"],["value","🤑","Value"],["soft","🎯","Soft spots"]].map((t,k)=>'<button type="button" class="me-c'+(C===t[0]?' on':'')+'" data-pcat="'+t[0]+'" style="animation-delay:'+(0.05+k*0.07)+'s"><strong>'+(N[t[0]]!=null?N[t[0]]:0)+'</strong><span class="emo">'+t[1]+'</span><small>'+t[2]+'</small></button>').join("")+'</div>';
-  const sorts=cs?'':'<div class="me-sort"><small>sort</small>'+[["score:-1","Chance"],["edge:-1","Edge"],["tip:1","Tip time"],["l10:-1","L10"],["stk:-1","Streak"]].map(o=>'<button type="button" data-psort="'+o[0]+'" class="'+((S.sort.k+":"+(S.sort.d<0?-1:1))===o[0]?'on':'')+'">'+o[1]+'</button>').join("")+'</div>';
+  const sorts=cs?'':'<div class="me-sort"><small>sort</small>'+[["score:-1","Chance"],["edge:-1","Edge"],["l10:-1","L10"],["stk:-1","Streak"],["pdiff:-1","Proj gap"]].map(o=>'<button type="button" data-psort="'+o[0]+'" class="'+((S.sort.k+":"+(S.sort.d<0?-1:1))===o[0]?'on':'')+'">'+o[1]+'</button>').join("")+'</div>';
   const head='<div class="pm-head">'+tiles+bar+sorts+chips+'<div class="pm-cnt"><span>'+rows.length+' prop'+(rows.length===1?'':'s')+' · '+esc(sortLbl)+'</span><span>grade · watch</span></div></div>';
   // drop the desktop controls, move the Signals chips into the chip row, swap the table for compact rows
   const emo=el.querySelector(".emo-bar"); ["toolbar","cs-intro","csfilters"].forEach(c0=>el.querySelectorAll("."+c0).forEach(x=>x.remove()));
@@ -3662,7 +3662,9 @@ function renderProps(){
     else { const b=bestProp(p); if(b) rows.push(mkRow(p,b.m,b.line,b.src,b.side)); }
   }
   try{ ceApplyPF(rows); }catch(e){ try{ console.error("pf",e); }catch(_){} }
+  if(S.sort.k==="tip") S.sort={k:"score",d:-1};
   const k=S.sort.k, d=S.sort.d;
+  if(k==="score") rows.forEach(r=>{ try{ const e=estFor(r); if(e!=null) r.score=e; }catch(_){} }); // sort by the same chance the rows show
   rows.sort((a,b)=>{ const x=a[k], y=b[k]; if(x==null) return 1; if(y==null) return -1; return (x>y?1:x<y?-1:0)*d; });
   const emoBar=emoFilter(rows);
   const narrow=window.innerWidth<1000;
