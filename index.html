@@ -4932,7 +4932,7 @@ function tickerItems(all){
   const seen=new Set(), uniq=(arr,k)=>{ const o=[]; for(const x of arr){ const r=x.r||x; if(seen.has(r.pid)) continue; seen.add(r.pid); o.push(x); if(o.length>=k) break; } return o; };
   const K=all?10:4;
   const hot=uniq(rows.filter(r=>(r.stk||0)>=5&&!newTeam(r.p)&&!roleShift(r.p,r.m)).sort((a,b)=>b.stk-a.stk),K);
-  const val=uniq(rows.filter(r=>r.edge!=null&&r.edge>=0.05&&!newTeam(r.p)&&!roleShift(r.p,r.m)&&(avg(played(r.p).slice(0,5).map(x=>x.min))||0)>=20).sort((a,b)=>b.edge-a.edge),K);
+  const val=uniq(rows.filter(r=>r.edge!=null&&r.edge>=0.04&&!newTeam(r.p)&&!roleShift(r.p,r.m)&&(avg(played(r.p).slice(0,5).map(x=>x.min))||0)>=20).sort((a,b)=>b.edge-a.edge),K);
   const traps=uniq(rows.filter(r=>(r.l10||0)>=0.8).map(r=>{ const s2=trapSplit(trapsFor(r.p,r.m,r.line,r.side)); return {r,t:s2.fade.length?s2.fade.concat(s2.tape):(stillGood(r.p,r.m,r.line,r.side,r.odds)?s2.tape:[])}; }).filter(x=>x.t.length),all?10:3);
   const P=r=>r.name+" · "+(r.kind==="alt"?"Alt "+(r.line+0.5)+"+":(r.side==="over"?"Over ":"Under ")+r.line)+" "+MKTS[r.m].short;
   hot.forEach(r=>items.push({e:"🔥",pid:r.pid,m:r.m,head:P(r)+" "+am(r.odds),why:r.stk+" straight · "+pct(r.l10)+" of last 10 · "+r.team+(r.home?" vs ":" @ ")+r.opp,txt:P(r)+" · "+r.stk+" straight"}));
@@ -9381,13 +9381,13 @@ function ceScout(){ try{ return ceScoutReport(); }catch(e){ try{ console.error("
 function ceScoutReport(){
   const all=ceScoutAll(); if(!all.length) return "";
   const CATS=[["🧷","Soft lines","usual line is off and nothing explains it"],["🤑","Value","our number beats the price"],["🔥","Streaks","hot runs on a steady role"],["🪤","Traps","hitting a lot, but something says careful"],["↕","Line moves","where the market went"],["⏱","Halftime","angles to watch at the half"]];
-  const sec=CATS.map(([e,lab,sub])=>[e,lab,sub,all.filter(x=>x.e===e)]).filter(c=>c[3].length);
+  const sec=CATS.map(([e,lab,sub])=>[e,lab,sub,all.filter(x=>x.e===e)]).filter(c=>c[3].length||c[0]==="🤑");
   const att=x=>x.pid?'data-pl="'+esc(x.pid)+'" data-m="'+x.m+'"':'data-gm="'+esc(x.gid)+'"';
   const card=(x,cat)=>{ const h=String(x.head||x.txt||""), i=h.indexOf(" · "), nm=i>0?h.slice(0,i):h, rest=i>0?h.slice(i+3):"";
     return '<button type="button" class="scr scr-'+cat+'" '+att(x)+'><span class="scr-e">'+x.e+'</span><span class="scr-b"><b>'+esc(nm)+'</b>'+(rest?'<em>'+esc(rest)+'</em>':'')+(x.why?'<small>'+esc(x.why)+'</small>':'')+'</span><i aria-hidden="true">›</i></button>'; };
   const ids={"🧷":"soft","🤑":"val","🔥":"hot","🪤":"trap","↕":"mv","⏱":"ht"};
   return '<section class="ces scr-rep"><div class="scr-top"><p class="ceh-kick">the full report — '+all.length+' leads tonight</p><nav class="scr-jump">'+sec.map(c=>'<button type="button" data-scj="'+ids[c[0]]+'"><span>'+c[0]+'</span><b>'+c[3].length+'</b><small>'+esc(c[1])+'</small></button>').join("")+'</nav></div>'+
-    sec.map(c=>'<div class="scr-sec" id="scr-'+ids[c[0]]+'"><div class="scr-h"><span>'+c[0]+'</span><b>'+esc(c[1])+'</b><em>'+c[3].length+'</em><small>'+esc(c[2])+'</small></div>'+c[3].map(x=>card(x,ids[c[0]])).join("")+'</div>').join("")+
+    sec.map(c=>'<div class="scr-sec" id="scr-'+ids[c[0]]+'"><div class="scr-h"><span>'+c[0]+'</span><b>'+esc(c[1])+'</b><em>'+c[3].length+'</em><small>'+esc(c[2])+'</small></div>'+(c[3].length?c[3].map(x=>card(x,ids[c[0]])).join(""):'<p class="scr-none">Nothing clears the value bar tonight: no prop beats its price by 4+ points with a 60%+ hit rate over the last 10 and 20+ minutes a night.</p>')+'</div>').join("")+
     '<div class="ces-tools scr-tools" role="list" aria-label="Research tools">'+[["data-tool=\"sit\"","🪑","If he sits","who gains"],["data-tool=\"others\"","📣","Crowd Noise","cappers + paste your own"]].map(t=>'<button type="button" class="ces-t" role="listitem" '+t[0]+'><i>'+t[1]+'</i><b>'+t[2]+'</b><small>'+t[3]+'</small></button>').join("")+'</div></section>'; }
 function ceScoutOld(){
   const all=ceScoutAll(); if(!all.length) return "";
@@ -11246,6 +11246,7 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.scr-none{margin:4px 2px 12px;font:500 13px/1.45 var(--body);color:var(--muted)}
 .cgx-in{margin:4px 0 12px}.cgx-in em{font:400 20px/1.05 var(--display)!important}
 .ceg-fr span.cx-close,.cgx-sub .cx-close{color:#ffc061!important;border-color:rgba(255,192,97,.5)!important}
 .ceg-fr span.cx-big,.cgx-sub .cx-big{color:#fca5a5!important;border-color:rgba(252,165,165,.45)!important}
