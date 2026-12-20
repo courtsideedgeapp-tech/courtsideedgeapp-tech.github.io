@@ -9248,7 +9248,8 @@ function ceGamesTop(all){
       const t1=tot(x), dots=Math.min(4,props(x).length);
       return '<button type="button" class="cgx-r'+(k===h?' on':'')+'" data-cgsel="'+k+'" style="--ca:'+col(x.away.abbr)+';--ch:'+col(x.home.abbr)+'"><b>'+esc(x.away.abbr)+'</b><span>'+md+(t1!=null&&st==="pre"?' · '+t1:'')+'</span><b>'+esc(x.home.abbr)+'</b><i>'+"◆".repeat(dots)+'</i></button>'; };
     const first=all.find(x=>live(x)==="pre");
-    return '<section class="ceg ceg-list cgx">'+
+    const mini='<div class="cgx-mini" aria-hidden="true"><button type="button" class="ceg-b" data-cgstep="-1" aria-label="Previous game">‹</button><button type="button" class="cgx-mg" data-cgup="1"><b>'+esc(G.away.abbr)+'</b><span>'+mid.replace(/<small>[^<]*<\/small>/,"")+'</span><b>'+esc(G.home.abbr)+'</b><small>'+String(h+1)+'/'+n+'</small></button><button type="button" class="ceg-b" data-cgstep="1" aria-label="Next game">›</button></div>';
+    return '<section class="ceg ceg-list cgx">'+mini+
       '<div class="ceg-fo" style="background:linear-gradient(105deg,'+col(G.away.abbr)+' 0 49.6%,'+col(G.home.abbr)+' 50.4% 100%)"><div class="ceg-tms"><b>'+esc(G.away.abbr)+'</b><span>'+mid+'</span><b>'+esc(G.home.abbr)+'</b></div>'+
         '<p>'+esc(tag(G))+'</p><div class="ceg-fr">'+fr+'</div>'+
         '<div class="ceg-nv"><button type="button" class="ceg-b" data-cgstep="-1" aria-label="Previous game">‹</button><button type="button" class="ceg-open" data-cegi="'+h+'">Matchup →</button><span>game '+String(h+1).padStart(2,"0")+' of '+n+'</span><button type="button" class="ceg-b" data-cgstep="1" aria-label="Next game">›</button></div></div>'+
@@ -9340,8 +9341,13 @@ function ceGamesBind(el,all){
   if(!el) return; setTimeout(()=>{ try{ ceOutH2H(el); }catch(e){} },0); const n=(all||[]).length;
   const toTop=()=>setTimeout(()=>{ const f=document.querySelector("#view-games .ceg-rail"); if(f){ const r=f.getBoundingClientRect(); if(r.top<70||r.top>window.innerHeight*0.5){ const y=r.top+window.scrollY-100; window.scrollTo({top:Math.max(0,y),behavior:"smooth"}); } } },30);
   el.querySelectorAll("[data-cegi]").forEach(b=>b.onclick=()=>{ const was=!!S.ceGiOpen; S.ceGi=+b.dataset.cegi; S.ceGiOpen=true; renderGames(); if(was) toTop(); else window.scrollTo(0,0); });
-  el.querySelectorAll("[data-cgsel]").forEach(b=>b.onclick=()=>{ S.ceGh=+b.dataset.cgsel; renderGames(); const f=document.querySelector("#view-games .cgx .ceg-fo"); if(f){ const r=f.getBoundingClientRect(); if(r.top<60) window.scrollTo({top:Math.max(0,r.top+window.scrollY-90),behavior:"smooth"}); } });
-  el.querySelectorAll("[data-cgstep]").forEach(b=>b.onclick=()=>{ S.ceGh=((S.ceGh||0)+(+b.dataset.cgstep)+n)%n; renderGames(); });
+  const cgUp=()=>{ const f=document.querySelector("#view-games .cgx .ceg-fo"); if(f){ const r=f.getBoundingClientRect(); if(r.top<0||r.top>window.innerHeight*0.4) window.scrollTo({top:Math.max(0,r.top+window.scrollY-(innerWidth>=900?80:12)),behavior:"smooth"}); } };
+  el.querySelectorAll("[data-cgsel]").forEach(b=>b.onclick=()=>{ S.ceGh=+b.dataset.cgsel; renderGames(); cgUp(); });
+  el.querySelectorAll("[data-cgup]").forEach(b=>b.onclick=cgUp);
+  el.querySelectorAll("[data-cgstep]").forEach(b=>b.onclick=()=>{ S.ceGh=((S.ceGh||0)+(+b.dataset.cgstep)+n)%n; const y=window.scrollY; renderGames(); window.scrollTo(0,y); });
+  // when the face-off scrolls away, a slim bar pinned to the top keeps the game switcher in reach
+  try{ if(S._cgxIO) S._cgxIO.disconnect(); const fo=el.querySelector(".cgx .ceg-fo"), mb=el.querySelector(".cgx-mini");
+    if(fo&&mb&&window.IntersectionObserver){ S._cgxIO=new IntersectionObserver(es=>{ const off=!es[0].isIntersecting&&es[0].boundingClientRect.top<0; mb.classList.toggle("on",off); mb.setAttribute("aria-hidden",String(!off)); },{threshold:0,rootMargin:"-70px 0px 0px 0px"}); S._cgxIO.observe(fo); } }catch(e){}
   el.querySelectorAll(".cgx-pt[data-pl]").forEach(b=>b.onclick=()=>openPlayer(b.dataset.pl,b.dataset.m));
   el.querySelectorAll("[data-cegall]").forEach(b=>b.onclick=()=>{ S.ceGiOpen=false; renderGames(); window.scrollTo(0,0); });
   el.querySelectorAll("[data-ttrf]").forEach(b=>b.onclick=()=>{ try{ openTTR(b.dataset.ttrf); }catch(e){ runTool("ttr"); } });
@@ -11228,6 +11234,12 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.cgx-mini{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);width:min(calc(100% - 24px),736px);display:flex;align-items:center;gap:8px;padding:6px;border-radius:16px;background:rgba(8,11,22,.94);border:1px solid rgba(255,192,97,.35);box-shadow:0 12px 30px -10px rgba(0,0,0,.9);backdrop-filter:blur(8px);transform:translate(-50%,-140%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .22s ease}
+.cgx-mini.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.cgx-mini .ceg-b{flex:none;min-width:44px;height:44px}
+.cgx-mg{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;background:none;border:0;color:#fff;cursor:pointer}
+.cgx-mg b{font:400 26px/1 var(--display)}.cgx-mg span{font:500 12px var(--mono);color:#c9cfdc}.cgx-mg small{font:500 10px var(--mono);color:var(--muted)}
+@media(min-width:900px){.cgx-mini{top:70px}}
 .cgx-pp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
 .cgx-pt{position:relative;display:grid;grid-template-columns:1fr auto;grid-template-areas:"e g" "n n" "l l";align-items:start;text-align:left;padding:10px 12px 12px;min-height:118px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(170deg,color-mix(in srgb,var(--tc) 75%,#0b1020) 0%,#0d1222 100%);color:#fff;cursor:pointer;overflow:hidden}
 .cgx-e{grid-area:e;font-size:22px;line-height:1}
