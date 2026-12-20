@@ -3232,6 +3232,7 @@ async function ceHousekeep(){
     for(const x of await docs("live")){ const id=x.id; if(x.data.fileAsset&&x.data.fileAsset.id) keepAssets.add(x.data.fileAsset.id);
       if(id.startsWith("lines-")){ if(id.slice(6,16)<ago(HK.linesDays)) await del("live/"+id,"lines"); }
       else if(id.startsWith("lock-")){ if(id.slice(5,15)<ago(HK.liveDays)) await del("live/"+id,"lock"); }
+      else if(id.startsWith("crowd-")){ if(id.slice(6,16)<ago(HK.snapDays)) await del("live/"+id,"crowd"); }
       else if(isD(id)&&id<ago(HK.liveDays)) await del("live/"+id,"live"); }
     // meta: old pick snapshots and test docs (never the job code)
     for(const x of await docs("meta")){ const id=x.id; if(id!=="diag"&&id!=="diag2"&&x.data.asset&&x.data.asset.id) keepAssets.add(x.data.asset.id); if(x.data.fileAsset&&x.data.fileAsset.id) keepAssets.add(x.data.fileAsset.id);
@@ -7367,14 +7368,16 @@ function markSeen(k){ if(S.seen[k]) return; S.seen[k]=1; storeSet("ce_seen",S.se
 function updToolDots(){ const n=unseenCount(); document.querySelectorAll(".tooldot").forEach(d=>d.hidden=!n); }
 function goBets(anchor){ closeDrawer(); setTab("bets"); renderBets(); setTimeout(()=>{ const t=$(anchor); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); },60); }
 // ===== Crowd Noise: what the YouTube cappers are saying tonight, ranked by how loud the crowd is, checked against our numbers =====
-function crowdLoad(){ if(S.crowd&&S.crowd.date===S.date) return Promise.resolve(S.crowd);
-  return fetch("data/crowd.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ S.crowd=j; return j; }).catch(()=>null); }
+function crowdLoad(){ if(S.crowd&&S.crowd.date===S.date&&Date.now()-(S._crowdAt||0)<600000) return Promise.resolve(S.crowd);
+  const file=()=>fetch("data/crowd.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const fromDb=()=>{ if(!S.db||S.local||S.mode==="static") return Promise.resolve(null); return Promise.resolve(S.db.doc("live/crowd-"+S.date).get()).then(sn=>sn&&sn.exists?hyd(thaw(sn.data())):null).catch(()=>null); };
+  return fromDb().then(j=>j&&j.picks?j:file()).then(j=>{ if(j&&j.fileAsset) delete j.fileAsset; S.crowd=j; S._crowdAt=Date.now(); return j; }).catch(()=>null); }
 function crowdScore(p){ const s=a=>(a||[]).reduce((t,x)=>t+(+x.w||0),0); return {forS:s(p.for), agS:s(p.against), net:s(p.for)-s(p.against), voices:(p.for||[]).length}; }
 function crowdTier(p){ const c=crowdScore(p); if((p.against||[]).length&&c.agS>=0.5&&c.forS-c.agS<1.5) return "split"; return c.forS>=3?"loud":c.forS>=1.5?"buzz":"whisper"; }
 const CROWD_TIER={loud:["Loud","3+ cappers on it"],buzz:["Buzz","Two voices, or one bet plus a lean"],whisper:["Whisper","One voice"],split:["Split","The crowd argues with itself"]};
 function crowdCheck(p){ if(!S.players||!S.players.length) return null; try{ const g=ckGameFor(p.game); const r=ckOne(p.check,g); return r&&r.v?r:null; }catch(e){ return null; } }
 function crowdMeter(p){ const c=crowdScore(p), n=Math.min(5,c.forS); let h=""; for(let i=1;i<=5;i++){ const on=n>=i?"on":n>=i-0.5?"half":""; h+='<i class="'+on+'" style="height:'+(6+i*4)+'px"></i>'; } return '<span class="cn-meter" title="'+c.forS+' (bet = 1, lean = ½)" aria-label="Crowd volume '+c.forS+'">'+h+'</span>'; }
-function crowdChip(x,bad){ const leg=/parlay leg/i.test(x.note||""); return '<a class="cn-chip'+(x.w<1?' lean':'')+(bad?' ag':'')+'" href="https://www.youtube.com/watch?v='+esc(x.vid||"")+'" target="_blank" rel="noopener" title="'+esc(x.ch+": "+(x.note||""))+'">'+(leg?'🧩 ':'')+esc(x.who)+(x.w<1?' <span>lean</span>':'')+'</a>'; }
+function crowdChip(x,bad){ const leg=/parlay leg/i.test(x.note||""), href=x.vid?"https://www.youtube.com/watch?v="+x.vid:(/^https:\/\//.test(x.url||"")?x.url:"#"); return '<a class="cn-chip'+(x.w<1?' lean':'')+(bad?' ag':'')+'" href="'+esc(href)+'" target="_blank" rel="noopener" title="'+esc(x.ch+": "+(x.note||""))+'">'+(leg?'🧩 ':'')+esc(x.who)+(x.w<1?' <span>lean</span>':'')+'</a>'; }
 function crowdCard(p){ const c=crowdScore(p), t=crowdTier(p), r=crowdCheck(p);
   const V={yes:["✅","Our numbers agree","cn-yes"],mixed:["⚖️","Our numbers: mixed","cn-mix"],no:["❌","Our numbers disagree","cn-no"],none:["❔","Can't check yet","cn-none"]}, v=V[(r&&r.v)||"none"];
   const read = t==="split"?"Crowd split" : r&&r.v==="yes"&&c.forS>=1.5?"Crowd & numbers agree" : r&&r.v==="no"&&c.forS>=1.5?"Loud, but the numbers push back" : "";
@@ -7398,8 +7401,8 @@ function openOthers(){ openCrowd(); let n=0; const put=()=>{ try{ const d0=$("dr
 function openCrowd(){ try{ track("crowd"); }catch(e){}
   openDrawer("📣 Crowd Noise",'<div class="cn"><div class="psub">Listening…</div></div>');
   crowdLoad().then(j=>{ const body=$("drawerBody"); if(!body) return;
-    if(!j||!j.picks){ body.innerHTML='<div class="cn"><div class="note">No crowd scan for tonight yet.</div></div>'; return; }
-    if(j.date!==S.date){ body.innerHTML='<div class="cn"><div class="note">The latest crowd scan is for '+esc(fmtDate(j.date))+'. Tonight\'s scan hasn\'t run yet.</div></div>'; return; }
+    if(!j||!j.picks){ body.innerHTML='<div class="cn"><div class="note">No crowd scan for tonight yet. It runs around 12:30 PM ET.</div></div>'; return; }
+    if(j.date!==S.date){ body.innerHTML='<div class="cn"><div class="note">The latest crowd scan is for '+esc(fmtDate(j.date))+'. Tonight\'s scan runs around 12:30 PM ET.</div></div>'; return; }
     S.cnF=S.cnF||"all";
     const draw=()=>{ const F=S.cnF, ord={loud:0,buzz:1,split:2,whisper:3};
       const L=j.picks.slice().sort((a,b)=>(ord[crowdTier(a)]-ord[crowdTier(b)])||(crowdScore(b).forS-crowdScore(a).forS)).filter(p=>F==="all"||(F==="props"?p.kind==="prop":F==="games"?p.kind!=="prop":crowdTier(p)===F));
@@ -7408,14 +7411,14 @@ function openCrowd(){ try{ track("crowd"); }catch(e){}
       const agree=j.picks.filter(p=>{ const r=crowdCheck(p); return r&&r.v==="yes"&&crowdScore(p).forS>=1.5; }).length, push=j.picks.filter(p=>{ const r=crowdCheck(p); return r&&r.v==="no"&&crowdScore(p).forS>=1.5; }).length;
       let last=null;
       body.innerHTML='<div class="cn">'+
-        '<div class="cn-hero"><div class="cn-hk">Tonight\'s crowd</div><div class="cn-hn"><b>'+j.picks.length+'</b> picks from <b>'+inS.length+'</b> channels</div>'+
+        '<div class="cn-hero"><div class="cn-hk">Tonight\'s crowd</div><div class="cn-hn"><b>'+j.picks.length+'</b> picks from <b>'+inS.length+'</b> source'+(inS.length===1?'':'s')+'</div>'+
           '<div class="cn-hs"><span><b>'+agree+'</b> where the crowd and our numbers agree</span><span><b>'+push+'</b> where the crowd is loud and our numbers push back</span></div>'+
           '<div class="psub">Volume = how many cappers are on it (a bet counts 1, a lean ½). A loud pick is a popular pick, not a proven one: popular sides are often already priced in. Use it as a starting point for your homework.</div></div>'+
         '<div class="cn-f" role="tablist">'+[["all","All"],["loud","Loud "+n("loud")],["buzz","Buzz "+n("buzz")],["split","Split "+n("split")],["whisper","Whisper "+n("whisper")],["props","Props"],["games","Sides & totals"]].map(x=>'<button role="tab" data-cnf="'+x[0]+'" aria-selected="'+(F===x[0])+'">'+x[1]+'</button>').join("")+'</div>'+
         L.map(p=>{ const t=crowdTier(p); let h=""; if(F==="all"&&t!==last){ last=t; h='<div class="cn-th"><b>'+CROWD_TIER[t][0]+'</b><span class="psub">'+CROWD_TIER[t][1]+'</span></div>'; } return h+crowdCard(p); }).join("")+
         ((j.notes||[]).length?'<div class="callout">'+j.notes.map(esc).join("<br>")+'</div>':'')+
         '<div class="cn-src"><div class="cn-th"><b>Who we listened to</b><span class="psub">Scanned '+esc(new Date(j.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}))+'</span></div>'+
-          inS.map(s=>'<a class="cn-s" href="'+esc(s.url)+'" target="_blank" rel="noopener"><b>'+esc(s.ch)+'</b><span class="psub">'+s.n+' video'+(s.n>1?'s':'')+(s.voices?' · '+esc(s.voices):'')+'</span></a>').join("")+
+          inS.map(s=>'<a class="cn-s" href="'+esc(s.url)+'" target="_blank" rel="noopener"><b>'+esc(s.ch)+'</b><span class="psub">'+s.n+' voice'+(s.n>1?'s':'')+(s.voices?' · '+esc(s.voices):'')+'</span></a>').join("")+
           outS.map(s=>'<a class="cn-s off" href="'+esc(s.url)+'" target="_blank" rel="noopener"><b>'+esc(s.ch)+'</b><span class="psub">'+(s.st==="pending"?"⏳ ":"— ")+esc(s.why||"")+'</span></a>').join("")+'</div>'+
         '<div class="hb-go"><button class="btn primary" id="cnCk">🧾 Grade these cappers in the Pick Checker</button></div>'+
         '<div class="psub">Sends every bet (not leans) to the Pick Checker with each capper as a source. Tap "Track these picks" there and the Source scoreboard grades them after the last game.</div></div>';

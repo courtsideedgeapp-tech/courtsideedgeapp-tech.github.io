@@ -2,7 +2,7 @@
 """Copy tonight's Courtside Edge data from the Claude app's saved database docs into data/*.json for this site.
 
   python3 tools/mirror.py plan  DOCS DATE                 -> prints the uploaded-file ids to download (JSON list)
-  python3 tools/mirror.py build DOCS ASSETS REPO DATE     -> writes REPO/data/{board,players,lock,live,lines,record}.json
+  python3 tools/mirror.py build DOCS ASSETS REPO DATE     -> writes REPO/data/{board,players,lock,live,lines,record,crowd}.json
 
 DOCS   = folder written by ArtifactData reads with out_dir (DOCS/boards/DATE.json, DOCS/live/*.json, DOCS/record/*.json)
 ASSETS = folder searched (recursively) for the downloaded files, named <asset id>.<ext>
@@ -56,17 +56,18 @@ def docs_for(docs, date):
     board = load(os.path.join(docs, "boards", date + ".json"))
     live = load(os.path.join(docs, "live", date + ".json"))
     lock = load(os.path.join(docs, "live", "lock-" + date + ".json"))
+    crowd = load(os.path.join(docs, "live", "crowd-" + date + ".json"))
     lines = {}
     for p in glob.glob(os.path.join(docs, "live", "lines-" + date + "-*.json")):
         gid = os.path.basename(p)[len("lines-" + date + "-"):-5]
         lines[gid] = load(p)
-    return board, live, lock, lines
+    return board, live, lock, lines, crowd
 
 
 def plan(docs, date):
-    board, live, lock, lines = docs_for(docs, date)
+    board, live, lock, lines, crowd = docs_for(docs, date)
     ids = []
-    for d in [board, live, lock] + list(lines.values()):
+    for d in [board, live, lock, crowd] + list(lines.values()):
         ids += ptr_ids(d)
     print(json.dumps(sorted(set(ids))))
 
@@ -97,7 +98,7 @@ def build(docs, assets, repo, date):
     out = os.path.join(repo, "data")
     os.makedirs(out, exist_ok=True)
     changed, notes = [], []
-    board, live, lock, lines = docs_for(docs, date)
+    board, live, lock, lines, crowd = docs_for(docs, date)
     if board:
         if board.get("boardAsset") and board.get("playersAsset"):
             bp = find_asset(assets, board["boardAsset"]["id"])
@@ -124,6 +125,11 @@ def build(docs, assets, repo, date):
     if live:
         v = hyd(live, assets)
         write_if_changed(os.path.join(out, "live.json"), v, changed)
+    if crowd:  # Crowd Noise scan (written sources + YouTube cappers)
+        v = hyd(crowd, assets)
+        if isinstance(v, dict) and v.get("date") == date and v.get("picks"):
+            v = {k: x for k, x in v.items() if k != "fileAsset"}
+            write_if_changed(os.path.join(out, "crowd.json"), v, changed)
     if lines:
         arr = []
         for gid, d in sorted(lines.items()):
