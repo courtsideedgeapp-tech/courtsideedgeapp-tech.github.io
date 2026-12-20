@@ -1,5 +1,9 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Courtside Edge</title>
-<style>/* drag-the-line chart removed: it caught scrolls on phones */ .ceh-cv,.cep-cv,.mc-cvw{display:none!important} .mc-step{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px}.mc-step button{min-width:44px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#1b2130;color:#fff;font:600 20px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}.mc-step button:active{background:#2a3142}.mc-step span{font:500 12px/1 'JetBrains Mono',monospace;color:#c9cfdc;min-width:84px;text-align:center}.mc-step span b{font-size:16px;color:#fff}.mc-step .mc-rs0{font:500 12px/1 'JetBrains Mono',monospace;min-width:0;padding:0 10px}html[data-theme="light"] .mc-step button{background:#eef0f6;color:#14161d;border-color:#d7dbe6}html[data-theme="light"] .mc-step span b{color:#14161d}</style><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="theme-color" content="#0b1020"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Courtside Edge"><meta name="application-name" content="Courtside Edge"></head><body>
+<style>/* drag-the-line chart removed: it caught scrolls on phones */ .ceh-cv,.cep-cv,.mc-cvw{display:none!important}
+.ceg-back{display:inline-flex;align-items:center;gap:4px;margin:0 0 10px;padding:8px 14px;min-height:40px;border-radius:20px;border:1px solid var(--line);background:rgba(12,18,34,.9);color:var(--ink);font:600 14px var(--body);cursor:pointer}
+.ceg-intop{margin:4px 0 12px!important}
+.ceg-all{margin-top:4px}
+.ceg-all .ceg-sq{min-height:132px} .mc-step{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px}.mc-step button{min-width:44px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#1b2130;color:#fff;font:600 20px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}.mc-step button:active{background:#2a3142}.mc-step span{font:500 12px/1 'JetBrains Mono',monospace;color:#c9cfdc;min-width:84px;text-align:center}.mc-step span b{font-size:16px;color:#fff}.mc-step .mc-rs0{font:500 12px/1 'JetBrains Mono',monospace;min-width:0;padding:0 10px}html[data-theme="light"] .mc-step button{background:#eef0f6;color:#14161d;border-color:#d7dbe6}html[data-theme="light"] .mc-step span b{color:#14161d}</style><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="theme-color" content="#0b1020"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Courtside Edge"><meta name="application-name" content="Courtside Edge"></head><body>
 <title>Courtside Edge</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -8601,7 +8605,7 @@ function grpSync(t){ const el=$("grpSwitch"); if(!el) return; const g=navOf(t), 
   if(!L){ el.hidden=true; el.innerHTML=""; return; } el.hidden=false;
   el.innerHTML='<div class="hp-seg" role="tablist" aria-label="Section">'+L.map(x=>'<button role="tab" data-grp="'+x[0]+'" aria-selected="'+(x[0]===t)+'">'+x[1]+'</button>').join("")+'</div>';
   el.querySelectorAll("[data-grp]").forEach(b=>b.onclick=()=>{ const k=b.dataset.grp; if(k===S.tab) return; if(k==="record") return runTool("record"); setTab(k); window.scrollTo(0,0); }); }
-function setTab(t){ S.tab=t; try{ renderTicker(); }catch(e){} document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",String(!!b.dataset.tab&&navOf(t)===b.dataset.tab))); try{ grpSync(t); }catch(e){}
+function setTab(t){ if(t==="games"&&S.tab!=="games"&&!S.ceGiId&&!S.gameSel) S.ceGiOpen=false; S.tab=t; try{ renderTicker(); }catch(e){} document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",String(!!b.dataset.tab&&navOf(t)===b.dataset.tab))); try{ grpSync(t); }catch(e){}
   { const ps=$("pbSwitch"); if(ps) ps.hidden=t!=="parlay"; }
   { const pv=$("pvSwitch"); if(pv){ const on=t==="props"||t==="cheat"; pv.hidden=!on; if(on){ S.pvLast=t; try{ storeSet("cs_pv",t); }catch(e){} pv.querySelectorAll("[data-pv]").forEach(x=>x.setAttribute("aria-selected",String(x.dataset.pv===t))); } } } TABS.forEach(k=>$("view-"+k).hidden = k!==t); renderIfStale(t); storeSet("cs_tab",t); updXpBar(); closeXp(); }
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{ if(b.id==="tab-more") return openMoreTabs(); if(b.dataset.tab==="props"){ let v=S.pvLast; if(!v){ try{ v=storeGet("cs_pv","props"); }catch(e){} } setTab(v==="cheat"?"cheat":"props"); return; } if(b.dataset.tab==="otc") runTool("otc"); else if(b.dataset.tab==="record"){ if(S.rcLast==="bets") setTab("bets"); else runTool("record"); } else setTab(b.dataset.tab); });
@@ -9165,7 +9169,7 @@ function ceGamesTop(all){
   const tot=g=>g.odds&&g.odds.total?g.odds.total.line:null, totOpen=g=>g.odds&&g.odds.total?g.odds.total.open:null;
   const spr=g=>g.odds&&g.odds.spread&&g.odds.spread.home?g.odds.spread.home.line:null;
   const col=a=>TEAM_COL[a]||"#445";
-  if(S.ceGiId){ const k=all.findIndex(x=>String(x.id)===String(S.ceGiId)); if(k>=0) S.ceGi=k; S.ceGiId=null; }
+  if(S.ceGiId){ const k=all.findIndex(x=>String(x.id)===String(S.ceGiId)); if(k>=0){ S.ceGi=k; S.ceGiOpen=true; } S.ceGiId=null; }
   const n=all.length, i=Math.max(0,Math.min(n-1,S.ceGi||0)), g=all[i]; S._hubG=g;
   const sh=spr(g), fav=sh==null?"":sh<0?g.home.abbr+" "+sh:g.away.abbr+" "+(-sh), t=tot(g), to=totOpen(g);
   const mv=t!=null&&to!=null&&Math.abs(t-to)>=0.5?(t>to?"total up "+fx(t-to,1)+" from "+to:"total down "+fx(to-t,1)+" from "+to):"";
@@ -9189,14 +9193,19 @@ function ceGamesTop(all){
 
   const bm=by(x=>tot(x)!=null&&totOpen(x)!=null?Math.abs(tot(x)-totOpen(x)):null,true); if(bm&&Math.abs(tot(bm)-totOpen(bm))>=1) ins.push(["↕","Biggest move",bm.away.abbr+" @ "+bm.home.abbr+" · "+totOpen(bm)+"→"+tot(bm),all.indexOf(bm)]);
 
+  const insH=ins.length?'<div class="ceg-in ceg-inr ceg-intop">'+ins.map(x=>'<button type="button" data-cegi="'+x[3]+'"><span class="ceg-e">'+x[0]+'</span><span><small>'+x[1]+'</small>'+(()=>{ const p=String(x[2]).split(" · "); return '<b>'+esc(p[0])+'</b>'+(p.length>1?'<em class="ceg-iv">'+esc(p.slice(1).join(" · "))+'</em>':''); })()+'</span></button>').join("")+'</div>':'';
+  if(!S.ceGiOpen){ S._hubG=null; // all games first: every game as a card, tap one for its matchup, box score and props
+    return '<section class="ceg ceg-list">'+
+      '<p class="ceg-k">'+n+' games tonight'+(all[0]&&all[0].tip?' · first tip '+fmtTip(all[0].tip).replace(" ET",""):'')+' · '+pool.length+' Heat Check props</p>'+insH+
+      '<div class="ceg-sqs ceg-all">'+all.map((x,k)=>row(x,k)).join("").replace(/ceg-sq on"/g,'ceg-sq"')+'</div></section>'; }
   return '<section class="ceg">'+
+    '<button type="button" class="ceg-back" data-cegall="1">‹ All games</button>'+
     '<p class="ceg-k">'+n+' games tonight'+(all[0]&&all[0].tip?' · first tip '+fmtTip(all[0].tip).replace(" ET",""):'')+' · '+pool.length+' Heat Check props</p>'+
     '<div class="ceg-sl ceg-sqs ceg-rail">'+all.map(row).join("")+'</div>'+
     '<div class="ceg-fo'+(S._lastFo!==String(g.id)?(S._lastFo=String(g.id),' fresh'):'')+'" style="background:linear-gradient(105deg,'+col(g.away.abbr)+' 0 49.6%,'+col(g.home.abbr)+' 50.4% 100%)"><div class="ceg-tms"><b>'+esc(g.away.abbr)+'</b><span><small>tip</small>'+esc(tip)+'</span><b>'+esc(g.home.abbr)+'</b></div>'+
       '<p>'+esc(note)+'</p><div class="ceg-fr">'+(fav?'<span>'+esc(fav)+'</span>':'')+(t!=null?'<span>O/U '+t+'</span>':'')+'</div>'+(()=>{ try{ return ceTape(g); }catch(e){ try{ console.error("tape",e); }catch(_){} return ""; } })()+
       '<div class="ceg-nv"><button type="button" class="ceg-b" data-cegp="-1" aria-label="Previous game">‹</button><button type="button" class="ceg-open" data-cghub="matchup">Matchup →</button><span>'+(i+1)+' of '+n+'</span><button type="button" class="ceg-b" data-cegp="1" aria-label="Next game">›</button></div></div>'+
     (()=>{ try{ return ceGameHub(g); }catch(e){ try{ console.error("hub",e); }catch(_){} return gp.length?'<div class="ceg-pp">'+gp.map(card).join("")+'</div>':''; } })()+
-    (ins.length?'<div class="ceg-in ceg-inr">'+ins.map(x=>'<button type="button" data-cegi="'+x[3]+'"><span class="ceg-e">'+x[0]+'</span><span><small>'+x[1]+'</small>'+(()=>{ const p=String(x[2]).split(" · "); return '<b>'+esc(p[0])+'</b>'+(p.length>1?'<em class="ceg-iv">'+esc(p.slice(1).join(" · "))+'</em>':''); })()+'</span></button>').join("")+'</div>':'')+
   '</section>';
 }
 function ceTape(g){
@@ -9272,7 +9281,8 @@ function ceOutH2H(el){ try{ el.querySelectorAll(".cgh-out:not([data-h2h])").forE
 function ceGamesBind(el,all){
   if(!el) return; setTimeout(()=>{ try{ ceOutH2H(el); }catch(e){} },0); const n=(all||[]).length;
   const toTop=()=>setTimeout(()=>{ const f=document.querySelector("#view-games .ceg-rail"); if(f){ const r=f.getBoundingClientRect(); if(r.top<70||r.top>window.innerHeight*0.5){ const y=r.top+window.scrollY-100; window.scrollTo({top:Math.max(0,y),behavior:"smooth"}); } } },30);
-  el.querySelectorAll("[data-cegi]").forEach(b=>b.onclick=()=>{ S.ceGi=+b.dataset.cegi; renderGames(); toTop(); });
+  el.querySelectorAll("[data-cegi]").forEach(b=>b.onclick=()=>{ const was=!!S.ceGiOpen; S.ceGi=+b.dataset.cegi; S.ceGiOpen=true; renderGames(); if(was) toTop(); else window.scrollTo(0,0); });
+  el.querySelectorAll("[data-cegall]").forEach(b=>b.onclick=()=>{ S.ceGiOpen=false; renderGames(); window.scrollTo(0,0); });
   el.querySelectorAll("[data-ttrf]").forEach(b=>b.onclick=()=>{ try{ openTTR(b.dataset.ttrf); }catch(e){ runTool("ttr"); } });
   el.querySelectorAll("[data-cghub]").forEach(b=>b.onclick=()=>{ S.cegHub=b.dataset.cghub; const y=window.scrollY; renderGames(); window.scrollTo(0,y); });
   el.querySelectorAll(".cgh [data-pl]").forEach(b=>b.onclick=()=>openPlayer(b.dataset.pl,b.dataset.m));
