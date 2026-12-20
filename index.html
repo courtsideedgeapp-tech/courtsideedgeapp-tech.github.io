@@ -1,4 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Courtside Edge</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="theme-color" content="#0b1020"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Courtside Edge"><meta name="application-name" content="Courtside Edge"></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Courtside Edge</title>
+<style>/* drag-the-line chart removed: it caught scrolls on phones */ .ceh-cv,.cep-cv,.mc-cvw{display:none!important} .mc-step{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px}.mc-step button{min-width:44px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#1b2130;color:#fff;font:600 20px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}.mc-step button:active{background:#2a3142}.mc-step span{font:500 12px/1 'JetBrains Mono',monospace;color:#c9cfdc;min-width:84px;text-align:center}.mc-step span b{font-size:16px;color:#fff}.mc-step .mc-rs0{font:500 12px/1 'JetBrains Mono',monospace;min-width:0;padding:0 10px}html[data-theme="light"] .mc-step button{background:#eef0f6;color:#14161d;border-color:#d7dbe6}html[data-theme="light"] .mc-step span b{color:#14161d}</style><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="theme-color" content="#0b1020"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Courtside Edge"><meta name="application-name" content="Courtside Edge"></head><body>
 <title>Courtside Edge</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6787,6 +6788,7 @@ function slateDate(){ // before 6 AM ET, "tonight" still means yesterday's slate
   const d=todayToronto(); let h=12; try{ h=+new Intl.DateTimeFormat("en-US",{timeZone:"America/Toronto",hour:"numeric",hourCycle:"h23"}).format(new Date()); }catch(e){}
   return h<6?shiftDate(d,-1):d; }
 function espnGameUrl(gid){ return "https://www.espn.com/nba/game/_/gameId/"+encodeURIComponent(gid); }
+function lvS(v){ return v&&typeof v==="object"?v.score:v; } // a live team entry is {abbr,score,q}: show its score
 function liveFor(){ return S.live&&S.live.date===S.date?S.live:null; }
 function liveGame(gid){ const L=liveFor(); return L&&L.games?L.games[gid]||null:null; }
 function liveStat(p){ const L=liveFor(); return L&&L.players?L.players[p.pid]||null:null; }
@@ -6852,7 +6854,34 @@ async function loadLiveStatic(){
     if(b&&S.board&&(b.updatedAt!==S.board.updatedAt||b.date!==S.board.date)){ const p=await fetch("data/players.json?t="+Date.now(),{cache:"no-store"}); if(p.ok){ S.staticBoard=b; S.staticPlayers=await p.json(); useStatic(); } } } } }catch(e){}
 }
 ["pointerdown","touchstart","touchmove","wheel","keydown"].forEach(ev=>document.addEventListener(ev,()=>{ S._lastInt=Date.now(); },{passive:true,capture:true})); window.addEventListener("scroll",()=>{ S._lastInt=Date.now(); },{passive:true,capture:true});
-function onLive(){ try{ if(S._stA) setStatus(S._stA[0],S._stA[1]); }catch(e){}
+// ---------- real-time scores: the browser reads ESPN's scoreboard itself while games are on (saved scores every 30 min stay the backup) ----------
+const RT_AB={GS:"GSW",NO:"NOP",NY:"NYK",SA:"SAS",UTAH:"UTA",WSH:"WAS"};
+function rtGame(ev){ const c=(ev.competitions||[{}])[0]||{}, st=c.status||ev.status||{}, ty=st.type||{};
+  const o={id:String(ev.id),state:ty.state||"pre",detail:ty.shortDetail||ty.detail||"",period:st.period||0,clock:st.displayClock||"",final:!!ty.completed};
+  (c.competitors||[]).forEach(t=>{ const a=((t.team||{}).abbreviation)||""; o[t.homeAway]={abbr:RT_AB[a]||a,score:+t.score||0,q:(t.linescores||[]).map(l=>+(l.value!=null?l.value:l.displayValue)||0)}; });
+  return o; }
+const RT_RANK={pre:0,in:1,post:2};
+function rtMerge(){ const R=S._rt; if(!R||!S.live||S.live.date!==R.date) return false; let ch=false; S.live.games=S.live.games||{};
+  for(const id in R.games){ const n=R.games[id], o=S.live.games[id];
+    const newer=!o||(RT_RANK[n.state]||0)>(RT_RANK[o.state]||0)||(n.state===o.state&&((+n.period||0)>(+o.period||0)||((n.away&&n.away.score||0)+(n.home&&n.home.score||0))>((o.away&&o.away.score||0)+(o.home&&o.home.score||0))||((+n.period||0)===(+o.period||0)&&n.clock!==o.clock)));
+    if(newer&&(!o||JSON.stringify(o)!==JSON.stringify(n))){ S.live.games[id]=Object.assign({},o||{},n); ch=true; } }
+  if(ch&&R.games&&Object.keys(S.live.games).length) S.live.allFinal=Object.values(S.live.games).every(g=>g.final);
+  return ch; }
+let rtBusy=false;
+async function rtPoll(){
+  if(rtBusy||document.hidden||!S.date||!S.board) return;
+  const gs=S.board.games||[], now=Date.now();
+  const due=gs.some(g=>{ const t=Date.parse(g.tip||""); let L=null; try{ L=liveGame(g.id); }catch(e){} if(L&&L.final) return false; if(L&&L.state==="in") return true; return t&&now>=t-10*60000&&now<=t+5*3600000; });
+  if(!due) return;
+  rtBusy=true;
+  try{ const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+S.date.replace(/-/g,""),{cache:"no-store"}); if(!r.ok) return; const j=await r.json();
+    const games={}; (j.events||[]).forEach(ev=>{ const g=rtGame(ev); games[g.id]=g; });
+    if(!Object.keys(games).length) return;
+    S._rt={date:S.date,games,at:new Date().toISOString()};
+    if(!S.live||S.live.date!==S.date) S.live={date:S.date,games:{},players:{},updatedAt:null};
+    if(rtMerge()) onLive();
+  }catch(e){} finally{ rtBusy=false; } }
+function onLive(){ try{ if(S._stA) setStatus(S._stA[0],S._stA[1]); }catch(e){} try{ rtMerge(); }catch(e){}
   // live scores arrive every minute or so; never rebuild the page under a thumb, behind an open sheet, or while the tab is hidden: wait, then redraw once
   if(S._liveT) return;
   const go=()=>{ S._liveT=null; const d=$("drawer"); const busy=document.hidden||(Date.now()-(S._lastInt||0)<2000)||(d&&!d.hidden&&S.drawerKind!=="watch");
@@ -9016,7 +9045,7 @@ document.addEventListener("webkitfullscreenchange",()=>{ if(!fsEl()&&S._fsWas&&i
   let on=0; try{ on=+storeGet("ce_focus",0)||0; }catch(e){} setFocus(!!on); }
 
 initDb();
-loadLiveStatic(); setInterval(loadLiveStatic, 90000);
+loadLiveStatic(); setInterval(loadLiveStatic, 90000); setTimeout(rtPoll,4000); setInterval(rtPoll,40000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) rtPoll(); });
 
 // ===== Ap72 Home hero: the live Heat Check pick, Last 5, drag-the-line, the three picks above The case =====
 function ceHero(TT,top,spot){
@@ -9148,7 +9177,7 @@ function ceGamesTop(all){
   let TR=[]; try{ TR=teamRows(); }catch(_){}
   const row=(x,k)=>{ const e=edges(x), no=outs(x), sh2=spr(x), t2=tot(x), fv=sh2==null?"":sh2<0?x.home.abbr+" "+sh2:sh2>0?x.away.abbr+" "+(-sh2):"PK";
     let st="pre",L=null; try{ st=gState(x); L=liveGame(x.id); }catch(_){}
-    const sc=(st!=="pre"&&L&&L.away!=null)?[L.away,L.home]:null;
+    const sc=(st!=="pre"&&L&&L.away!=null)?[lvS(L.away),lvS(L.home)]:null;
     const mid=st==="pre"?esc(x.tip?fmtTip(x.tip).replace(" ET",""):""):st==="live"?'<span class="ceg-lv">● '+esc((L&&(L.short||L.detail))||"Live")+'</span>':'Final';
     const tm=(sd,v)=>'<span class="sq-t"><b>'+esc(x[sd].abbr)+'</b><small>'+esc(v!=null?String(v):(x[sd].record||""))+'</small></span>';
     const chips=[fv?'<span>'+esc(fv)+'</span>':'',t2!=null?'<span>O/U '+t2+'</span>':''].filter(Boolean).join("");
@@ -9488,7 +9517,7 @@ function ceGameHero(g){
   let read=""; try{ const R=teamRows(), a=R.find(r=>r.abbr===g.away.abbr&&String(r.g.id)===String(g.id)), h=R.find(r=>r.abbr===g.home.abbr&&String(r.g.id)===String(g.id));
     if(a&&h&&a.proj!=null&&h.proj!=null){ const tot=a.proj+h.proj, w=a.proj>h.proj?g.away.abbr:g.home.abbr;
       read='Our projection: '+g.away.abbr+' '+Math.round(a.proj)+' – '+g.home.abbr+' '+Math.round(h.proj)+' · '+w+' by '+fx(Math.abs(a.proj-h.proj))+(t!=null?' · total '+fx(tot)+' vs '+t+' ('+(tot>t?'over':'under')+' lean)':''); } }catch(e){}
-  const mid=st==="pre"?'<small>tip</small>'+esc(tip):st==="live"?'<small class="ceg-lv">● live</small>'+esc((L&&(L.short||L.detail))||""):'<small>final</small>'+(L&&L.away!=null?esc(L.away+"–"+L.home):"");
+  const mid=st==="pre"?'<small>tip</small>'+esc(tip):st==="live"?'<small class="ceg-lv">● live</small>'+esc((L&&(L.short||L.detail))||""):'<small>final</small>'+(L&&L.away!=null?esc(lvS(L.away)+"–"+lvS(L.home)):"");
   const outs=[...(g.away.injuries||[]),...(g.home.injuries||[])].filter(i=>/^out/i.test(i.status||"")).length;
   const chips=[fav?fav:"",t!=null?"O/U "+t:"",g.away.record?g.away.abbr+" "+g.away.record:"",g.home.record?g.home.abbr+" "+g.home.record:"",outs?outs+" out":""].filter(Boolean);
   return '<section class="ceg cgd-h"><div class="ceg-fo" style="background:linear-gradient(105deg,'+col(g.away.abbr)+' 0 49.6%,'+col(g.home.abbr)+' 50.4% 100%)"><div class="ceg-tms"><b>'+esc(g.away.abbr)+'</b><span>'+mid+'</span><b>'+esc(g.home.abbr)+'</b></div>'+
@@ -9772,8 +9801,8 @@ function ceTicker(){
   // games: live scores first, then tips, then finals
   const gs=games.map(g=>{ let st="pre",L=null; try{ st=gState(g); L=liveGame(g.id); }catch(e){} return {g,st,L}; }).sort((a,b)=>({live:0,pre:1,final:2}[a.st]-{live:0,pre:1,final:2}[b.st]));
   for(const x of gs.filter(z=>z.st==="live")){ const g=x.g, L=x.L, t=g.odds&&g.odds.total?g.odds.total.line:null;
-    if(x.st==="live") add("live",'data-gm="'+esc(g.id)+'"','<i class="ctk-dot"></i><b>'+esc(g.away.abbr)+' '+(L&&L.away!=null?L.away:'')+'</b><em>–</em><b>'+(L&&L.home!=null?L.home:'')+' '+esc(g.home.abbr)+'</b><small>'+esc((L&&(L.short||L.detail))||"live")+'</small>');
-    else if(x.st==="final") add("fin",'data-gm="'+esc(g.id)+'"','<small>FINAL</small><b>'+esc(g.away.abbr)+' '+(L&&L.away!=null?L.away:'')+'</b><em>–</em><b>'+(L&&L.home!=null?L.home:'')+' '+esc(g.home.abbr)+'</b>');
+    if(x.st==="live") add("live",'data-gm="'+esc(g.id)+'"','<i class="ctk-dot"></i><b>'+esc(g.away.abbr)+' '+(L&&L.away!=null?lvS(L.away):'')+'</b><em>–</em><b>'+(L&&L.home!=null?lvS(L.home):'')+' '+esc(g.home.abbr)+'</b><small>'+esc((L&&(L.short||L.detail))||"live")+'</small>');
+    else if(x.st==="final") add("fin",'data-gm="'+esc(g.id)+'"','<small>FINAL</small><b>'+esc(g.away.abbr)+' '+(L&&L.away!=null?lvS(L.away):'')+'</b><em>–</em><b>'+(L&&L.home!=null?lvS(L.home):'')+' '+esc(g.home.abbr)+'</b>');
     else add("pre",'data-gm="'+esc(g.id)+'"','<b>'+esc(g.away.abbr)+' @ '+esc(g.home.abbr)+'</b><small>'+esc(g.tip?fmtTip(g.tip).replace(" ET",""):"")+(t!=null?' · o/u '+t:'')+'</small>'); }
   // heat check status
   try{ const T=topThree(); if(T&&T.top&&T.top.length) add("hc",'data-go="home"','<span>🔥</span><b>Heat Check</b><small>'+T.top.map(r=>short(r.name||r.p.name).split(" ").slice(-1)[0]).join(" · ")+'</small>'); }catch(e){}
@@ -9822,7 +9851,7 @@ function ceStrip(){
     const t=g.odds&&g.odds.total?g.odds.total.line:null, e=pool.filter(r=>String(r.p.gameId)===String(g.id)).length;
     const top=st==="pre"?esc(g.tip?fmtTip(g.tip).replace(" ET",""):""):st==="live"?'<span class="hs-lv">● '+esc((L&&(L.short||L.detail))||"Live")+'</span>':'Final';
     const sc=st!=="pre"&&L&&L.away!=null;
-    return '<button type="button" class="hs-g" data-hsg="'+esc(g.id)+'" style="--ca:'+col(g.away.abbr)+';--ch:'+col(g.home.abbr)+'"><span class="hs-t">'+top+'</span><span class="hs-m"><b>'+esc(g.away.abbr)+'</b><i>'+(sc?L.away:'')+'</i></span><span class="hs-m"><b>'+esc(g.home.abbr)+'</b><i>'+(sc?L.home:'')+'</i></span><span class="hs-f">'+(t!=null?'o/u '+t:'')+(e?' · 🔥'+e:'')+'</span></button>'; }).join("");
+    return '<button type="button" class="hs-g" data-hsg="'+esc(g.id)+'" style="--ca:'+col(g.away.abbr)+';--ch:'+col(g.home.abbr)+'"><span class="hs-t">'+top+'</span><span class="hs-m"><b>'+esc(g.away.abbr)+'</b><i>'+(sc?lvS(L.away):'')+'</i></span><span class="hs-m"><b>'+esc(g.home.abbr)+'</b><i>'+(sc?lvS(L.home):'')+'</i></span><span class="hs-f">'+(t!=null?'o/u '+t:'')+(e?' · 🔥'+e:'')+'</span></button>'; }).join("");
   return '<section class="hs-strip"><div class="hs-h"><h2>Tonight</h2><small>'+games.length+' game'+(games.length>1?'s':'')+' · first tip '+esc(games[0].tip?fmtTip(games[0].tip).replace(" ET",""):"—")+'</small><button type="button" class="ce-kick-go" data-go="games">All games ›</button></div><div class="hs-row">'+it+'</div></section>';
 }
 function ceClosest(top){
@@ -9930,7 +9959,7 @@ function ceHubGames(){
   const show=G.slice(0,3), more=G.length-show.length;
   const rows=show.map(x=>{ const g=x.g, L=x.L, t=g.odds&&g.odds.total?(g.odds.total.line!=null?g.odds.total.line:g.odds.total):null, e=pool.filter(r=>String(r.p.gameId)===String(g.id)).length, sc=x.st!=="pre"&&L&&L.away!=null;
     const top=x.st==="live"?'<span class="hub-lv">● '+esc((L&&(L.short||L.detail))||"Live")+'</span>':x.st==="final"?'Final':esc(g.tip?fmtTip(g.tip).replace(" ET",""):"");
-    return '<button type="button" class="hub-g"'+(nextMode?'':' data-hsg="'+esc(g.id)+'"')+' style="--ca:'+col(g.away.abbr)+';--ch:'+col(g.home.abbr)+'"><span class="hub-gt">'+top+'</span><span class="hub-gm2"><b>'+esc(g.away.abbr)+(sc?' <i>'+L.away+'</i>':'')+'</b><em>@</em><b>'+esc(g.home.abbr)+(sc?' <i>'+L.home+'</i>':'')+'</b></span><small>'+(t!=null&&typeof t!=="object"?'o/u '+t:'')+(e?' · 🔥'+e:'')+'</small></button>'; }).join("");
+    return '<button type="button" class="hub-g"'+(nextMode?'':' data-hsg="'+esc(g.id)+'"')+' style="--ca:'+col(g.away.abbr)+';--ch:'+col(g.home.abbr)+'"><span class="hub-gt">'+top+'</span><span class="hub-gm2"><b>'+esc(g.away.abbr)+(sc?' <i>'+lvS(L.away)+'</i>':'')+'</b><em>@</em><b>'+esc(g.home.abbr)+(sc?' <i>'+lvS(L.home)+'</i>':'')+'</b></span><small>'+(t!=null&&typeof t!=="object"?'o/u '+t:'')+(e?' · 🔥'+e:'')+'</small></button>'; }).join("");
   const sub=nextMode?lab:(nLive?nLive+' live · ':'')+G.length+' games';
   return '<section class="hub-t hub-gm"><div class="hub-h"><span class="hub-ic">🏀</span><b>Games</b><small>'+esc(sub)+'</small></div><div class="hub-gl">'+rows+'</div><button type="button" class="hub-more" data-go="games">'+(more>0?'+'+more+' more · ':'')+'All games ›</button></section>';
 }
@@ -9992,7 +10021,7 @@ function ceSlcCells(TT,top){
     if(nl){ big=String(nl); sup="LIVE"; sub=games.length+" games tonight"; } else if(games.length&&nf===games.length){ sub="all final"; }
     const col=a=>TEAM_COL[a]||"#445";
     const rows=gs.slice(0,5).map(z=>{ const g=z.g, L=z.L, sc=z.st!=="pre"&&L&&L.away!=null, t=g.odds&&g.odds.total?(g.odds.total.line!=null?g.odds.total.line:g.odds.total):null;
-      return '<button type="button" class="slc-g" data-hsg="'+esc(g.id)+'" style="--ca:'+col(g.away.abbr)+';--ch:'+col(g.home.abbr)+'"><span class="slc-gt">'+(z.st==="live"?'<i class="slc-lv">●</i> '+esc((L&&(L.short||L.detail))||"Live"):z.st==="final"?"Final":esc(g.tip?fmtTip(g.tip).replace(" ET",""):""))+'</span><b>'+esc(g.away.abbr)+(sc?' '+L.away:'')+'<em>@</em>'+esc(g.home.abbr)+(sc?' '+L.home:'')+'</b><small>'+(t!=null&&typeof t!=="object"?'o/u '+t:'')+'</small></button>'; }).join("");
+      return '<button type="button" class="slc-g" data-hsg="'+esc(g.id)+'" style="--ca:'+col(g.away.abbr)+';--ch:'+col(g.home.abbr)+'"><span class="slc-gt">'+(z.st==="live"?'<i class="slc-lv">●</i> '+esc((L&&(L.short||L.detail))||"Live"):z.st==="final"?"Final":esc(g.tip?fmtTip(g.tip).replace(" ET",""):""))+'</span><b>'+esc(g.away.abbr)+(sc?' '+esc(L.away.score):'')+'<em>@</em>'+esc(g.home.abbr)+(sc?' '+esc(L.home.score):'')+'</b><small>'+(t!=null&&typeof t!=="object"?'o/u '+t:'')+'</small></button>'; }).join("");
     C.push({id:"gm",e:"🏀",lab:"Games",big,sup,sub,x:(rows?'<div class="slc-gl">'+rows+'</div>':'<p>No games on this slate.</p>')+go('data-go="games"',(games.length>5?'All '+games.length+' games ›':'Games ›')),cls:"slc-court"}); }
   // 03 Props
   { const n=(S.players||[]).filter(p=>p.props&&Object.keys(p.props).length&&!isOut(p)).length;
@@ -10097,7 +10126,7 @@ function ceHCReview(top,k0){
         return '<p class="mc-kick">'+kick+'</p><p class="mc-who">'+esc(fst?fst+' · ':'')+esc(p.team)+(p.home?' vs ':' @ ')+esc(p.opp||"")+(tip?' · '+esc(tip):'')+'</p>'+
           '<h2 class="mc-nm" style="--nl:'+Math.max(4,lst.length)+'">'+esc(lst)+'</h2>'+
           '<div class="mc-pl"><strong class="mc-pc">'+(e!=null?Math.round(e*100):'—')+'<sup>%</sup></strong><div class="mc-pt"><b class="mc-ln">'+esc(hcLine(r))+'</b>'+gradeB(e,true)+'<small>'+(lk?esc(lk)+' · ':'')+'fair '+fair+(r.odds!=null?' · '+esc(r.book||"book")+' '+am(r.odds):'')+(ed!=null?' · <i class="'+(ed>=0.02?'up':ed<=-0.02?'dn':'')+'">'+(ed>0?'+':'')+Math.round(ed*100)+'% edge</i>':'')+'</small></div></div>'+
-          (vals.length?'<div class="mc-card mc-l5"><small class="mc-cap">last '+vals.length+' · <span class="mc-h5">'+h5+'/'+vals.length+'</span> '+(un?'under':'over')+' <span class="mc-lv">'+r.line+'</span>'+(h10&&h10.n?' · L10 '+h10.h+'/'+h10.n:'')+'</small><div class="mc-bars" data-mx="'+mx+'">'+vals.map(v=>'<i data-v="'+v+'" class="'+(ok(v)?'hit':'')+'" style="height:'+Math.max(5,Math.round(v/mx*100))+'%"></i>').join("")+'<em style="bottom:'+Math.round(+r.line/mx*1000)/10+'%"></em></div><div class="mc-lb">'+vals.map(v=>'<b>'+fx(v,0)+'</b>').join("")+'</div></div>':'')+
+          (vals.length?'<div class="mc-card mc-l5"><small class="mc-cap">last '+vals.length+' · <span class="mc-h5">'+h5+'/'+vals.length+'</span> '+(un?'under':'over')+' <span class="mc-lv">'+r.line+'</span>'+(h10&&h10.n?' · L10 '+h10.h+'/'+h10.n:'')+'</small><div class="mc-bars" data-mx="'+mx+'">'+vals.map(v=>'<i data-v="'+v+'" class="'+(ok(v)?'hit':'')+'" style="height:'+Math.max(5,Math.round(v/mx*100))+'%"></i>').join("")+'<em style="bottom:'+Math.round(+r.line/mx*1000)/10+'%"></em></div><div class="mc-lb">'+vals.map(v=>'<b>'+fx(v,0)+'</b>').join("")+'</div><div class="mc-step" data-k="'+k+'"><button type="button" data-st="-1" aria-label="Lower the line">−</button><span>line <b class="mc-lv2">'+r.line+'</b></span><button type="button" data-st="1" aria-label="Raise the line">+</button><button type="button" class="mc-rs0" hidden>↺ '+r.line+'</button></div></div>':'')+
           '<div class="mc-card mc-cvw"><small class="mc-cap">drag the line — the chance follows<span class="mc-rd"></span></small><svg class="mc-cv" data-k="'+k+'" viewBox="0 0 300 100" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Drag to move the line"></svg></div>';
       })()+pod(k)+
       '<div class="mc-acts"><button type="button" class="mc-case" data-hcopen="'+k+'">The case →</button>'+(()=>{ try{ const on=isWatched(wId(S.date,p.pid,r.m,r.side,r.line)); return '<button type="button" class="mc-star'+(on?' on':'')+'" data-star="'+esc(p.pid)+'|'+r.m+'|'+r.line+'|'+r.side+'" aria-pressed="'+on+'">'+(on?'✓ On watchlist':'+ Watchlist')+'</button>'; }catch(_){ return ''; } })()+'</div>'+
@@ -10120,7 +10149,7 @@ function ceHCReview(top,k0){
     stg.querySelectorAll("[data-cside],[data-pl]").forEach(b=>{ b.addEventListener("click",ev=>{ ev.preventDefault(); ev.stopPropagation(); },true); });
     try{ stg.querySelectorAll(".hcr-cs .csum-v").forEach(v=>{ const t=v.textContent||""; v.classList.add(/coin|flip|toss/i.test(t)?"hc-flip":/against|pass|fade/i.test(t)?"hc-no":"hc-yes"); }); }catch(_){}
     try{ stg.querySelectorAll(".hcr .cerd").forEach(rd=>{ try{ cepReadColor(rd,Object.assign({},allP[k])); }catch(_){} }); }catch(_){}
-    try{ stg.querySelectorAll(".mc-cv").forEach(sv=>{ try{ mcBind(sv,allP[+sv.dataset.k]); }catch(_){} }); }catch(_){} }
+    try{ stg.querySelectorAll(".mc-cv").forEach(sv=>{ try{ mcBind(sv,allP[+sv.dataset.k]); }catch(_){} }); }catch(_){}  try{ stg.querySelectorAll(".mc-step").forEach(el=>{ try{ mcStepBind(el,allP[+el.dataset.k]); }catch(_){} }); }catch(_){} }
   paint(k0||0);
 }
 function mcTiles(r,L,win){ const p=r.p; return [["szn","Season"],["l20","L20"],["l10","L10"],["l5","L5"],["h2h","vs"]].map(([w,l])=>{ let x=null; try{ x=hitIn(windowGames(p,w),r.m,L,r.side); }catch(_){} const n=x?x.n:0,h=x?x.h:0,rt=n?h/n:null; return '<button type="button" class="cep-t'+(w===win?' on':'')+(rt==null?'':rt>=0.6?' hi':rt<=0.4?' lo':'')+'" data-hcw="'+w+'"><small>'+esc(w==="h2h"?"vs "+(p.opp||""):l)+'</small><b>'+(n?h+'/'+n:'—')+'</b><em>'+(rt!=null?Math.round(rt*100)+'%':'')+'</em></button>'; }).join(""); }
@@ -10144,6 +10173,19 @@ function mcChBind(wr,r){ if(!wr||!r) return; const base=+r.line; let L=base, win
     sp.onpointermove=e=>{ if(dr) at(e); }; sp.onpointerup=sp.onpointercancel=()=>{ dr=false; ch.classList.remove("dragging"); };
     sp.onkeydown=e=>{ if(e.key==="ArrowUp"||e.key==="ArrowDown"){ e.preventDefault(); L=Math.max(0.5,L+(e.key==="ArrowUp"?0.5:-0.5)); sync(); } }; }
   draw(); bindW(); }
+function mcStepBind(el,r){ // − / + move the line: bars, hit count, the big %, the grade and the line text follow (no dragging, so scrolling is never caught)
+  if(!el||!r) return; const card=el.closest(".hcr"); if(!card) return; const base=+r.line, un=r.side==="under"; let L=base;
+  const pc=card.querySelector(".mc-pc"), pt=card.querySelector(".mc-pt"), ln=card.querySelector(".mc-ln"), sm=pt&&pt.querySelector("small"), sm0=sm?sm.innerHTML:"";
+  const bars=card.querySelector(".mc-bars"), h5=card.querySelector(".mc-h5"), lv=card.querySelector(".mc-lv"), lv2=el.querySelector(".mc-lv2"), rs=el.querySelector(".mc-rs0");
+  function sync(){ let q=null; if(Math.abs(L-base)<0.01){ try{ q=estFor(r); }catch(_){} } else { try{ const sp=sideProb(r.p,r.m,L,r.side); q=sp?sp.est:null; }catch(_){} }
+    if(pc) pc.innerHTML=(q!=null?Math.round(q*100):'—')+'<sup>%</sup>';
+    const g=pt&&pt.querySelector(".grd"); if(g){ const t=document.createElement("span"); t.innerHTML=gradeB(q,true); g.replaceWith(t.firstChild); }
+    if(ln){ try{ ln.textContent=hcLine(Object.assign({},r,{line:L})); }catch(_){} }
+    if(sm){ if(Math.abs(L-base)<0.01) sm.innerHTML=sm0; else sm.innerHTML='your line '+esc(String(L))+' · fair '+(q!=null&&q>0&&q<1?am(probToAm(q)):'—')+' · book line '+esc(String(base)); }
+    if(bars){ let h=0,n=0; const mx=+bars.dataset.mx||1; bars.querySelectorAll("i").forEach(i=>{ const v=+i.dataset.v, ok=un?v<L:v>L; i.className=ok?"hit":""; n++; if(ok) h++; }); const em=bars.querySelector("em"); if(em) em.style.bottom=Math.max(0,Math.min(100,Math.round(L/mx*1000)/10))+"%"; if(h5) h5.textContent=h+"/"+n; }
+    if(lv) lv.textContent=L; if(lv2) lv2.textContent=L; if(rs) rs.hidden=Math.abs(L-base)<0.01; }
+  el.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{ L=Math.max(0.5,Math.round((L+(+b.dataset.st))*2)/2); sync(); });
+  if(rs) rs.onclick=()=>{ L=base; sync(); }; }
 function mcBind(sv,r){
   if(!sv||!r) return; const pts=ceCurve(r); const card=sv.closest(".hcr"); if(pts.length<2){ sv.closest(".mc-card").hidden=true; return; }
   const un=r.side==="under", L0=pts[0][0], L1=pts[pts.length-1][0], X=L=>(L-L0)/(L1-L0)*300, Y=q=>96-q*90, base=+r.line; let L=base;
