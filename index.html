@@ -7294,9 +7294,11 @@ function ttrRt(abbr){ const T=(S.board&&S.board.teams)||{}; const pick=a=>{ cons
   const rk=(k,hi)=>{ const v=me[k]; if(v==null) return null; return 1+all.filter(x=>x[k]!=null&&(hi?x[k]>v:x[k]<v)).length; };
   return {pace:me.pace,ortg:me.ortg,drtg:me.drtg,rp:rk("pace",true),ro:rk("ortg",true),rd:rk("drtg",false),n:all.length}; }
 function ttrRtStrip(abbr){ const r=ttrRt(abbr); if(!r) return '';
-  const c=(l,v,rk)=>'<span class="ttr-rc"><span class="ttr-l">'+l+'</span><b>'+fx(v,1)+'</b>'+(rk?'<span class="ttr-rk">#'+rk+'</span>':'')+'</span>';
+  const n=r.n||30, top=Math.round(n/3), bot=n-top+1;
+  const tone=(k,rk)=>!rk?'':k==="p"?(rk<=top?' rk-fast':rk>=bot?' rk-slow':''):(rk<=top?' rk-good':rk>=bot?' rk-bad':'');
+  const c=(l,v,rk,k)=>'<span class="ttr-rc'+tone(k,rk)+'"><span class="ttr-l">'+l+'</span><b>'+fx(v,1)+'</b>'+(rk?'<span class="ttr-rk">#'+rk+' of '+n+'</span>':'')+'</span>';
   const net=(r.ortg!=null&&r.drtg!=null)?r.ortg-r.drtg:null;
-  return '<div class="ttr-rt">'+c("Pace",r.pace,r.rp)+c("Off rtg",r.ortg,r.ro)+c("Def rtg",r.drtg,r.rd)+(net!=null?'<span class="ttr-rc"><span class="ttr-l">Net</span><b class="'+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+fx(net,1)+'</b></span>':'')+'</div>'; }
+  return '<div class="ttr-rt">'+c("Pace",r.pace,r.rp,"p")+c("Off rtg",r.ortg,r.ro,"o")+c("Def rtg",r.drtg,r.rd,"d")+(net!=null?'<span class="ttr-rc"><span class="ttr-l">Net</span><b class="'+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+fx(net,1)+'</b></span>':'')+'</div>'; }
 function ttrOpp(x){ return '<span class="ttr-o">'+(x.h?"vs ":"@ ")+esc(x.opp)+'</span>'; }
 function ttrBar(st,ln){ const lo=st.lo.pts, hi=st.hi.pts, w=Math.max(1,hi-lo), P=v=>Math.max(0,Math.min(100,(v-lo)/w*100));
   return '<div class="ttr-bar" aria-hidden="true"><i class="ttr-mid" style="left:'+P(st.q1)+'%;width:'+Math.max(2,P(st.q3)-P(st.q1))+'%"></i><i class="ttr-avg" style="left:'+P(st.avg)+'%"></i>'+(ln!=null?'<i class="ttr-ln" style="left:'+P(ln)+'%"></i>':'')+'</div>'; }
@@ -12098,8 +12100,13 @@ html[data-theme="light"] .mp-t1 .me-in{color:#b4540f}
 .ttr-card .ttr-hd>*{min-width:0}
 
 .cgh-ttr{margin:12px 0 4px}
-.cgh-ttr .ttr-rt{display:none}
+.cgh-ttr .ttr-rt{margin:2px 0 6px}
 .cgh-ttr .ttr-list,.cst-ttr .ttr-list{display:grid;gap:8px}
+.ttr-rc .ttr-rk{display:inline-block;margin-top:2px;padding:1px 6px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font:600 11px var(--mono);color:#c9cfdc}
+.ttr-rc.rk-good .ttr-rk,.ttr-rc.rk-good b{color:#86efac}.ttr-rc.rk-good .ttr-rk{border-color:rgba(134,239,172,.45)}
+.ttr-rc.rk-bad .ttr-rk,.ttr-rc.rk-bad b{color:#fca5a5}.ttr-rc.rk-bad .ttr-rk{border-color:rgba(252,165,165,.45)}
+.ttr-rc.rk-fast .ttr-rk,.ttr-rc.rk-fast b{color:#5eead4}.ttr-rc.rk-fast .ttr-rk{border-color:rgba(94,234,212,.45)}
+.ttr-rc.rk-slow .ttr-rk,.ttr-rc.rk-slow b{color:#93c5fd}.ttr-rc.rk-slow .ttr-rk{border-color:rgba(147,197,253,.45)}
 .cst-ttr .cst-sub{margin:2px 0 10px;font:13px/1.4 var(--body);color:var(--muted)}
 .cst-ttr .cst-chips{margin-bottom:10px}
 @media (min-width:900px){.cst-ttr .ttr-list{grid-template-columns:repeat(2,minmax(0,1fr))}.cgh-ttr .ttr-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
