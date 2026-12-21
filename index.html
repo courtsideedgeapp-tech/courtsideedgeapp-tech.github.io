@@ -11301,6 +11301,21 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+/* section switcher (Scouting Report | Stats, Props | The Threat, Record | Shot Log | Bankroll): full-width cards, easy to spot */
+#grpSwitch .hp-seg{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px!important;overflow:visible!important;margin:2px 0 6px}
+#grpSwitch .hp-seg button{display:flex!important;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px!important;padding:8px 14px!important;border-radius:14px!important;border:1px solid rgba(255,192,97,.28)!important;background:rgba(12,18,34,.92)!important;color:#e7e9f0!important;font:400 19px/1.05 var(--display)!important;letter-spacing:.04em!important;text-transform:uppercase;text-align:left;white-space:nowrap}
+#grpSwitch .hp-seg button::after{font:500 11.5px/1.2 var(--body);letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#grpSwitch .hp-seg button[data-grp="scoutrep"]::after{content:"Tonight's leads"}
+#grpSwitch .hp-seg button[data-grp="stats"]::after{content:"Leaders · Trends · Margins"}
+#grpSwitch .hp-seg button[data-grp="props"]::after{content:"Every line, graded"}
+#grpSwitch .hp-seg button[data-grp="parlay"]::after{content:"Build and check a slip"}
+#grpSwitch .hp-seg button[data-grp="record"]::after{content:"Picks graded"}
+#grpSwitch .hp-seg button[data-grp="bets"]::after{content:"Your bets"}
+#grpSwitch .hp-seg button[data-grp="bank"]::after{content:"Limits and units"}
+#grpSwitch .hp-seg button[aria-selected="true"]{background:var(--warm72)!important;border-color:var(--warm72)!important;color:#1a1004!important}
+#grpSwitch .hp-seg button[aria-selected="true"]::after{color:rgba(26,16,4,.72)}
+@media (max-width:420px){#grpSwitch .hp-seg button{font-size:17px!important;padding:8px 10px!important}#grpSwitch .hp-seg button::after{font-size:10.5px}}
+html[data-theme="light"] #grpSwitch .hp-seg button:not([aria-selected="true"]){background:#fff!important;color:#14161d!important}
 @media (max-width:700px){
  #ceUpd{position:static!important;grid-column:1/-1;grid-row:2;justify-self:stretch;width:100%!important;max-width:100%!important;margin:2px 0 4px;padding-left:2px}
  #ceUpd .upd{font-size:11.5px!important;padding:4px 11px!important;max-width:none!important;overflow:visible!important}
