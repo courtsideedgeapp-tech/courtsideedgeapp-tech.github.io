@@ -5531,8 +5531,9 @@ function pbLegBlocked(legs,x){
   return false;
 }
 function candidates(){
-  const out=[];
+  const out=[], started=S._pbLive?new Set(((S.board&&S.board.games)||[]).filter(g=>{ try{ return gState(g)!=="pre"; }catch(e){ return false; } }).map(g=>g.id)):null;
   for(const p of S.players){
+    if(started&&started.has(p.gameId)) continue;
     if(isOut(p) || newTeam(p) || roleShift(p) || (S.pbGame&&p.gameId!==S.pbGame)) continue;
     const mins=avg(played(p).slice(0,5).map(x=>x.min)); if(mins==null||mins<20) continue;
     for(const m of (S.pbMkt==="any"?BOARD_MKTS:[S.pbMkt])){ if(roleShift(p,m)) continue;
@@ -5554,7 +5555,8 @@ function candidates(){
 }
 function rng(seed){ let s=seed>>>0||1; return ()=>{ s^=s<<13; s^=s>>>17; s^=s<<5; return ((s>>>0)%100000)/100000; }; }
 function buildParlay(){
-  const c=candidates(); if(!c.length) return {legs:[],pool:0};
+  let c=candidates(); if(!c.length) return {legs:[],pool:0}; const pool0=c.length;
+  if(S.pbSeed>0&&!S.pbGame&&S.pbPrev&&S.pbPrev.length){ const pv=new Set(S.pbPrev), f=c.filter(x=>!pv.has(x.p.pid)); if(f.length>=S.legs*3) c=f; }
   const r=rng(S.pbSeed*2654435761+7), legs=[], usedP=new Set(), usedG=new Set();
   const pool=c.slice(0,Math.max(S.legs*5,15));
   const order=S.pbSeed===0?pool:pool.map(x=>({x,k:Math.pow(r(),1/Math.max(0.001,x.edge))})).sort((a,b)=>b.k-a.k).map(o=>o.x);
@@ -5567,7 +5569,7 @@ function buildParlay(){
         legs.push(A,B); usedP.add(A.p.pid); usedP.add(B.p.pid); usedG.add(A.p.gameId); helpPair=true; break outer; } }
   }
   pick(!!S.pbGame); if(S.pbGame) pick(false);
-  return {legs,pool:c.length,helpPair};
+  return {legs,pool:pool0,helpPair};
 }
 function threatName(n){ return ({2:"Double Threat",3:"Triple Threat",4:"Quadruple Threat",5:"Five-Man Threat"})[n]||"Threat"; }
 function pbTitle(){ const N={2:"Two",3:"Three",4:"Four",5:"Five"}[S.legs]||S.legs;
@@ -5616,11 +5618,39 @@ function nsBuild(){ const N=nsState(), all=nsCands().filter(c=>!N.excl.includes(
   let d=1; const perM={}; for(const c of pool){ if(usedP.has(c.p.pid)) continue; const gk=c.p.gameId; if(N.scope==="mix"&&(perG[gk]||0)>=2) continue; if((perM[c.m]||0)>=Math.max(2,Math.ceil(N.mkts.length>1?2:10))) continue;
     legs.push(c); usedP.add(c.p.pid); perG[gk]=(perG[gk]||0)+1; perM[c.m]=(perM[c.m]||0)+1; d*=dec(c.odds); if(d>=tgt||legs.length>=10) break; }
   return {legs,d,pe:legs.reduce((s,x)=>s*x.mp,1),pool:all.length,reached:d>=tgt}; }
-function nsLegHtml(x){ const sh=MKTS[x.m].short, need=Math.round(x.line+0.5), cush=(x.pj!=null?x.pj:x.main)-need, h=(o,l)=>o&&o.n?'<span class="kv"><span class="k">'+l+'</span><span class="hr '+hrClass(o.r)+'">'+o.h+'/'+o.n+'</span></span>':'';
-  return '<div class="nsleg"><div class="nsl-top"><div><div class="pk-name">'+esc(x.p.name)+'</div><div class="pk-mu">'+mu(x.p.team,x.p.home,x.p.opp)+'</div></div><button class="nsx" data-nsx="'+esc(x.key)+'" aria-label="Swap out '+esc(x.p.name)+'" title="Swap this leg">✕</button></div>'+
-    '<div class="nsl-line"><b class="nsn">'+need+'+</b> <span>'+esc(MKTS[x.m].label)+'</span><b class="num">'+am(x.odds)+'</b></div>'+
-    '<div class="nsl-why">Line '+x.main+(x.pj!=null?' · proj '+fx(x.pj,1):'')+' · needs '+Math.round(need/x.main*100)+'% of it'+(cush>0?' · '+fx(cush,1)+' '+esc(sh)+' of room':'')+(x.worst!=null?' · worst of last 10: '+fx(x.worst,0):'')+'</div>'+
-    '<div class="pk-meta">'+(x.useCur?h(x.h5,"L5")+h(x.h10,"L10")+h(x.h20,"L20"):h(x.hp,"Last szn"))+'<span class="kv"><span class="k">Our chance</span><b>'+pct(x.mp)+'</b></span><span class="kv"><span class="k">Book</span><b>'+pct(x.im)+'</b></span>'+(x.spread!=null&&x.spread>=9?'<span class="kv warnc">Spread '+x.spread+': blowout risk</span>':'')+'</div></div>'; }
+function thxHead(k,title,tag,gear){ return '<div class="thx-hd"><div class="thx-ht"><span class="thx-k">'+k+'</span><h1>'+title+'</h1><p>'+tag+' <button type="button" class="thx-hw" data-thxhow="1" aria-expanded="false">How it works</button></p></div>'+(gear||'')+'</div>'; }
+function thxGear(sum,open){ return '<button type="button" class="thx-gear" data-thxset="1" aria-expanded="'+!!open+'" aria-controls="thxSet"><span>⚙️ Rules</span><small>'+sum+'</small></button>'; }
+function thxPanel(inner,open){ return '<div class="thx-set" id="thxSet"'+(open?'':' hidden')+'>'+inner+'</div>'; }
+function thxHow(html){ return '<div class="thx-how" id="thxHow" hidden>'+html+'</div>'; }
+function thxTop(d,pe,lbl){ const ip=1/d, gap=Math.round((pe-ip)*100);
+  return '<div class="thx-tk"><div class="thx-odds"><small>'+(lbl||"Parlay odds")+'</small><b>'+am(decToAm(d))+'</b></div><div class="thx-st"><div><small>Our chance</small><b>'+pct(pe)+'</b></div><div><small>Book implies</small><b>'+pct(ip)+'</b></div></div>'+
+    '<div class="thx-v '+(gap>0?"up":gap<0?"dn":"")+'">'+(gap>0?'Our chance beats the price by '+gap+' pt'+(gap>1?"s":""):gap<0?'The price is '+(-gap)+' pt'+(gap<-1?"s":"")+' short of the risk':'Priced about right')+'</div></div>'; }
+function thxHr(o,l){ return o&&o.n?'<span class="'+(o.r>=0.7?"g":o.r>=0.5?"w":"b")+'">'+o.h+'/'+o.n+' '+l+'</span>':''; }
+function thxLeg(x,i,o){ o=o||{}; const isAlt=/alt/.test(x.book), sh=MKTS[x.m].short, t=dvpTag(x.dv);
+  const g=(S.board.games||[]).find(z=>z.id===x.p.gameId), spr=g&&g.odds&&g.odds.spread&&g.odds.spread[x.p.home?"home":"away"], big=spr&&spr.line!=null&&Math.abs(spr.line)>=9;
+  const ln=isAlt?(x.line+0.5)+"+ "+sh:(x.side==="over"?"O ":"U ")+x.line+" "+sh;
+  const st=x.p.status&&x.p.status!=="Active"?'<span class="w">'+esc(x.p.status)+'</span>':'';
+  const pills='<div class="thx-pl">'+(x.hw&&x.hw!==x.h10&&pbWin()!=="l10"&&pbWin()!=="l5"?'<span class="pill '+hrClass(x.hw.r)+'">'+x.hw.h+'/'+x.hw.n+' '+(WIN_LABEL[pbWin()]||"")+'</span>':'')+'<span class="pill '+hrClass(x.h10.r)+'">'+x.h10.h+'/'+x.h10.n+' L10</span><span class="pill '+hrClass(x.h5.r)+'">'+x.h5.h+'/'+x.h5.n+' L5</span>'+(t?'<span class="pill '+t.cls+'">'+esc(x.p.opp)+' '+ord(x.dv.rank)+' vs '+esc(POS_NAME[x.p.pos]||"pos")+'</span>':"")+'<span class="pill '+(x.edge!=null&&x.edge>0?"p-good":"p-warn")+'">est. '+pct(x.pe)+' vs implied '+pct(impl(x.odds))+'</span>'+(x.offBook?'<span class="pill p-warn">not at your books</span>':"")+'</div>';
+  const chk='<ul><li>Confirm he\'s active on the final injury report (about 30 min before tip).</li><li>Check who else is out for '+esc(x.p.team)+'; a returning starter can cut his minutes.</li><li>Re-check the price at '+esc(x.book.replace(" alt",""))+'. If the line moved, the hit rate no longer applies.</li>'+(+x.odds<MAX_JUICE?'<li><b>Heavy juice ('+am(x.odds)+')</b>: one miss erases several wins.</li>':'')+(x.side==="over"&&big?'<li>Blowout risk: '+Math.abs(spr.line)+'-point spread. Starters can sit the 4th.</li>':'')+'</ul>';
+  return '<details class="thx-leg'+(o.pair?' pair':'')+'"><summary><span class="thx-n">'+(i+1)+'</span><span class="thx-w"><b>'+esc(x.p.name)+'</b><span class="thx-l">'+esc(ln)+'<i>'+esc(x.p.team||"")+(x.p.opp?' '+(x.p.home?"vs":"@")+' '+esc(x.p.opp):'')+'</i></span><span class="thx-c">'+thxHr(x.h10,"L10")+thxHr(x.h5,"L5")+(x.pe!=null?'<span>'+pct(x.pe)+' ours</span>':'')+(o.pair?'<span class="g">🤝 pair</span>':'')+st+'</span></span><span class="thx-o"><b>'+amc(x.odds)+'</b><small>'+esc(x.book)+'</small></span></summary>'+
+    '<div class="thx-d">'+pills+'<span class="lbl">Research before you bet</span>'+chk+'<div class="thx-db"><button class="btn" data-open="'+esc(x.p.pid)+'" data-m="'+x.m+'">Open player</button>'+starBtn(x.p,x.m,x.line,x.side)+(o.rm?'<button class="btn ghost" data-sgprm="'+esc(o.rm)+'" aria-label="Remove '+esc(x.p.name)+' from slip">✕ Remove</button>':'')+'</div></div></details>'; }
+function thxEmpty(h,t,btns){ return '<div class="thx-empty"><b>'+esc(h)+'</b><p>'+esc(t)+'</p>'+(btns?'<div class="thx-eb">'+btns+'</div>':'')+'</div>'; }
+function thxWhy(){ const gs=(S.board&&S.board.games)||[], pre=gs.filter(g=>{ try{ return gState(g)==="pre"; }catch(e){ return true; } });
+  const open='<button type="button" class="thx-b" data-thxset="1">⚙️ Open rules</button>';
+  if(gs.length&&!pre.length) return thxEmpty("Tonight's games have all tipped","The Threat only builds from games that haven't started. The next ticket builds once tomorrow's lines post.");
+  if(!(S.pb.books||[]).length) return thxEmpty("No books ticked","Tick at least one book in Rules so the builder has prices to work with.",open);
+  const keep={pb:S.pb,pbMkt:S.pbMkt}; let n=0; try{ S.pb=Object.assign({books:S.pb.books},PB_RESET); S.pbMkt="any"; n=candidates().length; }catch(e){} finally{ Object.assign(S,keep); }
+  if(n&&pbChanged()) return thxEmpty("Your rules cut every leg",n+" props clear the default rules tonight. Reset to see them, or loosen one rule at a time.",'<button type="button" class="thx-b pri" data-pbreset="1">↺ Reset rules</button>'+open);
+  return thxEmpty("Nothing clears the bar yet","Lines may not be posted for "+(pre.length<gs.length?"the games left tonight":"tonight's games")+" yet, or none pass the hit-rate and price tests. Check back closer to tip.",open); }
+function thxBind(el){ if(el._thx) return; el._thx=1;
+  el.addEventListener("click",e=>{ const h=e.target.closest("[data-thxhow]"), st=e.target.closest("[data-thxset]"), gb=e.target.closest("[data-thxgo]");
+    if(h){ const w=document.getElementById("thxHow"); if(w){ w.hidden=!w.hidden; h.setAttribute("aria-expanded",String(!w.hidden)); } }
+    if(st){ const w=document.getElementById("thxSet"); if(w){ w.hidden=!w.hidden; S.pbSetOpen=!w.hidden; el.querySelectorAll(".thx-gear").forEach(b=>b.setAttribute("aria-expanded",String(!w.hidden))); if(!w.hidden&&!st.classList.contains("thx-gear")) w.scrollIntoView({block:"start",behavior:"smooth"}); } }
+    if(gb){ const go=document.getElementById(gb.dataset.thxgo); if(go) go.click(); } }); }
+function nsLegHtml(x,i){ const sh=MKTS[x.m].short, need=Math.round(x.line+0.5), cush=(x.pj!=null?x.pj:x.main)-need, h=(o,l)=>o&&o.n?'<span class="kv"><span class="k">'+l+'</span><span class="hr '+hrClass(o.r)+'">'+o.h+'/'+o.n+'</span></span>':'';
+  return '<details class="thx-leg"><summary><span class="thx-n">'+(i+1)+'</span><span class="thx-w"><b>'+esc(x.p.name)+'</b><span class="thx-l">'+need+'+ '+esc(sh)+'<i>'+esc(x.p.team||"")+(x.p.opp?' '+(x.p.home?"vs":"@")+' '+esc(x.p.opp):'')+'</i></span><span class="thx-c"><span>needs '+Math.round(need/x.main*100)+'% of '+x.main+'</span>'+(x.useCur?thxHr(x.h10,"L10"):thxHr(x.hp,"last szn"))+'<span>'+pct(x.mp)+' ours</span></span></span><span class="thx-o"><b>'+amc(x.odds)+'</b><small>alt line</small></span></summary>'+
+    '<div class="thx-d"><div class="nsl-why">Line '+x.main+(x.pj!=null?' · proj '+fx(x.pj,1):'')+(cush>0?' · '+fx(cush,1)+' '+esc(sh)+' of room':'')+(x.worst!=null?' · worst of last 10: '+fx(x.worst,0):'')+'</div><div class="pk-meta">'+(x.useCur?h(x.h5,"L5")+h(x.h10,"L10")+h(x.h20,"L20"):h(x.hp,"Last szn"))+'<span class="kv"><span class="k">Our chance</span><b>'+pct(x.mp)+'</b></span><span class="kv"><span class="k">Book</span><b>'+pct(x.im)+'</b></span>'+(x.spread!=null&&x.spread>=9?'<span class="kv warnc">Spread '+x.spread+': blowout risk</span>':'')+'</div>'+
+    '<div class="thx-db"><button class="btn" data-open="'+esc(x.p.pid)+'" data-m="'+x.m+'">Open player</button><button class="btn ghost" data-nsx="'+esc(x.key)+'">↻ Swap this leg</button></div></div></details>'; }
 function renderNoSweat(el){ const N=nsState(), B=nsBuild(), games=((S.board&&S.board.games)||[]).slice().sort((x,y)=>(x.tip||"").localeCompare(y.tip||""));
   const seg=(id,opts,cur)=>'<div class="seg" role="group">'+opts.map(o=>'<button data-'+id+'="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+o[1]+'</button>').join("")+'</div>';
   const ctl='<div class="nsctl">'+
@@ -5628,38 +5658,45 @@ function renderNoSweat(el){ const N=nsState(), B=nsBuild(), games=((S.board&&S.b
     '<div class="nsc"><span class="lbl">Target payout</span>'+seg("nst",[[-150,"-150"],[100,"+100"],[150,"+150"],[200,"+200"],[300,"+300"]],N.target)+'</div>'+
     '<div class="nsc"><span class="lbl">Games</span>'+seg("nsg",[["mix","Mix games"],["game","Same game"]],N.scope)+(N.scope==="game"?'<div class="pbgames">'+games.map(g=>'<button type="button" data-nsgame="'+esc(g.id)+'" aria-pressed="'+(N.game===g.id)+'"><b>'+esc(g.away.abbr+" @ "+g.home.abbr)+'</b><span class="psub">'+esc(fmtTip(g.tip))+'</span></button>').join("")+'</div>':'<span class="psub">Up to 2 legs from any one game.</span>')+'</div>'+
     '<div class="nsc"><span class="lbl">Stats</span><div class="nsm">'+NS_MKTS.map(m=>'<button data-nsm="'+m+'" aria-pressed="'+N.mkts.includes(m)+'">'+esc(MKTS[m].short)+'</button>').join("")+'</div></div>'+(nsChanged(N)?'<div><button class="btn" id="nsReset" type="button">↺ Reset filters</button></div>':'')+'</div>';
+  const sum=NS_CUSH[N.cush][1]+' · '+am(N.target)+' · '+(N.scope==="game"?"one game":"mix games");
+  const open=S.pbSetOpen||(N.scope==="game"&&!N.game);
+  const how='<p>Every leg is a lower alt line: the player only has to reach a fraction of what he usually does. Built from DraftKings alt ladders, his recent floor and our model'+(B.pool?'; '+B.pool+' legs qualify tonight':'')+'.</p><p><b>No sweat isn\'t no risk.</b> Each leg is likely, but they multiply. One early exit, foul trouble or a blowout benching sinks the slip, and books charge heavy juice on these low rungs, so compare "ours" with the book on each leg.'+(N.scope==="game"?' Same-game prices on your slip will differ from the legs multiplied.':'')+'</p>';
   let body;
-  if(!S.players.length) body=emptyBlock("Props aren't loaded yet","No Sweat builds from tonight's alt lines once the board loads.");
-  else if(N.scope==="game"&&!N.game) body='<div class="note">Pick a game above.</div>';
-  else if(!B.legs.length) body=emptyBlock("Nothing clears the bar","No player clears this safety level"+(N.scope==="game"?" in this game":"")+". Try Steady, add more stats, or mix games.");
+  if(!S.players.length) body=thxEmpty("Props aren't loaded yet","No Sweat builds from tonight's alt lines once the board loads.");
+  else if(N.scope==="game"&&!N.game) body=thxEmpty("Pick a game","Choose a matchup in Rules to build a same-game No Sweat slip.",'<button type="button" class="thx-b" data-thxset="1">⚙️ Open rules</button>');
+  else if(!B.legs.length) body=thxEmpty("Nothing clears the bar","No player clears this safety level"+(N.scope==="game"?" in this game":"")+". Try Steady, add more stats, or mix games.",'<button type="button" class="thx-b" data-thxset="1">⚙️ Open rules</button>');
   else { const n=B.legs.length;
-    body='<div class="slip nsslip"><div><span class="lbl">Payout</span><b class="num">'+am(decToAm(B.d))+'</b></div><div><span class="lbl">Book implies</span><b class="num">'+pct(1/B.d)+'</b></div><div><span class="lbl">Our hit chance</span><b class="num">'+pct(B.pe)+'</b></div><div><span class="lbl">Legs</span><b class="num">'+n+'</b></div>'+
-      '<button class="btn" id="nsShuf">↻ Different legs</button><button class="btn" id="nsCopy">Copy slip</button><button class="btn" id="nsCk">✅ Pick Checker</button></div>'+
-      (!B.reached?'<div class="note">Only '+n+' leg'+(n>1?'s':'')+' clear the bar, so the slip stops short of '+am(N.target)+'. Loosen the safety level or add stats to reach it.</div>':'')+
-      '<div class="nslegs">'+B.legs.map(nsLegHtml).join("")+'</div>'+
-      '<div class="callout"><b>No sweat isn\'t no risk.</b> Each leg is likely, but they multiply: '+n+' legs at about '+pct(Math.pow(B.pe,1/n))+' each still lose about '+pct(1-B.pe)+' of the time. One early exit, foul trouble or a blowout benching sinks the slip, and books charge heavy juice on these low rungs, so "Our chance" vs "Book" on each leg shows where the price is fair. '+(N.scope==="game"?'Same-game prices on your slip will differ from the legs multiplied.':'')+'</div>'; }
-  el.innerHTML='<div class="panel pb nsw"><span class="pbk">🛋️ No Sweat parlay</span><h1 class="pbh1">Minimum-effort slip</h1><p class="note">Every leg is a lower alt line: the player only has to reach a fraction of what he usually does. Built from DraftKings alt ladders, his recent floor and our model, '+(B.pool?B.pool+' legs qualify tonight.':'')+'</p>'+ctl+body+'</div>';
+    body='<div class="thx-slip">'+thxTop(B.d,B.pe,"Payout")+(!B.reached?'<div class="thx-sh">Only '+n+' leg'+(n>1?'s':'')+' clear the bar, so the slip stops short of '+am(N.target)+'.</div>':'')+
+      '<div class="thx-legs">'+B.legs.map(nsLegHtml).join("")+'</div>'+
+      '<div class="thx-act"><button class="thx-b pri" id="nsShuf">↻ Different legs</button><button class="thx-b" id="nsCopy">Copy slip</button></div><div class="thx-ft"><button type="button" class="thx-lk" id="nsCk">✅ Run it through the Pick Checker</button> · '+n+' legs</div></div>'; }
+  el.innerHTML='<div class="thx">'+thxHead("🛋️ No Sweat","Minimum-effort slip","Each player only needs part of his usual line.",thxGear(sum,open))+thxPanel(ctl,open)+thxHow(how)+body+'</div>';
+  thxBind(el);
   const re=()=>{ nsSave(); renderNoSweat(el); };
   el.querySelectorAll("[data-nsc]").forEach(b=>b.onclick=()=>{ N.cush=b.dataset.nsc; N.excl=[]; N.seed=0; re(); });
   el.querySelectorAll("[data-nst]").forEach(b=>b.onclick=()=>{ N.target=+b.dataset.nst; re(); });
   el.querySelectorAll("[data-nsg]").forEach(b=>b.onclick=()=>{ N.scope=b.dataset.nsg; N.excl=[]; re(); });
   el.querySelectorAll("[data-nsgame]").forEach(b=>b.onclick=()=>{ N.game=b.dataset.nsgame; N.excl=[]; re(); });
   el.querySelectorAll("[data-nsm]").forEach(b=>b.onclick=()=>{ const m=b.dataset.nsm; N.mkts=N.mkts.includes(m)?N.mkts.filter(x=>x!==m):N.mkts.concat(m); if(!N.mkts.length) N.mkts=[m]; re(); });
-  el.querySelectorAll("[data-nsx]").forEach(b=>b.onclick=()=>{ N.excl.push(b.dataset.nsx); re(); });
+  el.querySelectorAll("[data-nsx]").forEach(b=>b.onclick=()=>{ N.excl.push(b.dataset.nsx); re(); toast("Leg swapped"); });
   { const x=$("nsReset"); if(x) x.onclick=()=>{ Object.assign(N,NS_DEF,{mkts:NS_MKTS.slice(),excl:[],seed:0}); re(); toast("Filters reset"); }; }
-  { const x=$("nsShuf"); if(x) x.onclick=()=>{ N.seed=(N.seed||0)+1; N.excl=[]; re(); }; }
+  { const x=$("nsShuf"); if(x) x.onclick=()=>{ N.seed=(N.seed||0)+1; N.excl=[]; re(); toast("New slip"); }; }
   const txt=()=>B.legs.map(x=>x.p.name+" "+Math.round(x.line+0.5)+"+ "+MKTS[x.m].label+" ("+am(x.odds)+")").join("\n");
   { const x=$("nsCopy"); if(x) x.onclick=()=>{ try{ navigator.clipboard.writeText("No Sweat slip · "+am(decToAm(B.d))+"\n"+txt()).then(()=>toast("Slip copied"),()=>toast("Couldn't copy")); }catch(e){ toast("Couldn't copy"); } }; }
   { const x=$("nsCk"); if(x) x.onclick=()=>{ S.ckText=B.legs.map(x=>x.p.name+" over "+x.line+" "+MKTS[x.m].label.toLowerCase()).join("\n"); openChecker(); }; }
-  el.querySelectorAll(".nsleg .pk-name").forEach((n,i)=>{ n.style.cursor="pointer"; n.onclick=()=>openPlayer(B.legs[i].p.pid,B.legs[i].m); });
+  el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openPlayer(b.dataset.open,b.dataset.m));
 }
-function renderParlay(){
-  const el=$("view-parlay"); renderPbSwitch();
+function renderParlay(){ const el=$("view-parlay"); if(!el) return; S._pbLive=true;
+  try{ renderParlay0(el); }
+  catch(e){ try{ console.error(e); }catch(_){} el.innerHTML='<div class="thx">'+thxEmpty("The builder hit a snag","Something in tonight's data tripped it up. Try again, or reset your rules.",'<button type="button" class="thx-b pri" id="thxRetry">↻ Try again</button><button type="button" class="thx-b" id="thxRst">↺ Reset rules</button>')+'</div>';
+    const r=$("thxRetry"); if(r) r.onclick=()=>{ S.pbSeed=0; renderParlay(); }; const x=$("thxRst"); if(x) x.onclick=()=>{ try{ pbReset(); }catch(_){ } }; }
+  finally{ S._pbLive=false; } }
+function renderParlay0(el){
+  renderPbSwitch(); thxBind(el);
   if(S.pbMode==="nosweat"){ renderNoSweat(el); return; }
   if(S.pbMode==="sgp"&&!S.pbGame){ const gs=((S.board&&S.board.games)||[]);
-    el.innerHTML='<div class="panel pb sgppick"><span class="pbk">🧩 Same-game parlay</span><h1 class="pbh1">Pick a game</h1><p class="note">Tap a matchup above. You can build the ticket yourself from every player\'s props in that game, or let the builder pick legs that clear your filters. It flags legs that work against each other, like two scoring overs fighting for the same shots.</p>'+(gs.length?'':emptyBlock("No games loaded yet","Same-game parlays open once tonight\'s board loads."))+'</div>';
+    el.innerHTML='<div class="thx">'+thxHead("🧩 Same game","Pick a game","Tap a matchup above. Build the ticket yourself from every prop in that game, or let the builder pick.")+thxHow('<p>Choose a matchup, then tap props to add them, or tap <b>Build it for me</b> to let the builder pick legs that clear your rules. It flags legs that work against each other, like two scoring overs fighting for the same shots.</p><p class="thx-fine">Books price same-game parlays with a correlation adjustment, so the real price on your slip will differ from the legs multiplied.</p>')+(gs.length?'':thxEmpty("No games loaded yet","Same-game parlays open once tonight's board loads."))+'</div>';
     return; }
-  const pb=buildParlay();
+  const pb=buildParlay(); S._pbLast=pb.legs;
   const ctl='<div class="pbctl">'+
     '<label>Legs<select id="pbLegs">'+[2,3,4,5].map(n=>'<option'+(S.legs===n?" selected":"")+'>'+n+'</option>').join("")+'</select></label>'+
     '<label>Market<select id="pbMkt"><option value="any">Any</option>'+BOARD_MKTS.concat(YES_MKTS).map(m=>'<option value="'+m+'"'+(S.pbMkt===m?" selected":"")+'>'+MKTS[m].label+'</option>').join("")+'</select></label>'+
@@ -5676,26 +5713,29 @@ function renderParlay(){
     '<div class="pbchecks" id="pbChecks"><span class="lbl">Parlay check rules <span class="psub" style="text-transform:none;letter-spacing:0;font-weight:500">· legs that break a rule you tick are skipped</span></span>'+
       [["clash","Skip legs that work against each other","Two scorers on one team, or opposite sides of one game"],["blowout","Skip overs in likely blowouts","Games with a 10+ point spread, where starters can sit"],["tough","Skip tough matchups","Overs against a top-third defence for his position, unders against a bottom-third one"],["oneTeam","One leg per team","Spreads the risk across more teams"],["help","🤝 Favour teammates who help each other","Pairs one player's assists over with a teammate's scoring over when both qualify"]].map(c=>'<label class="pbck"><input type="checkbox" value="'+c[0]+'"'+(pbCheck(c[0])?" checked":"")+'><span><b>'+c[1]+'</b><small>'+c[2]+'</small></span></label>').join("")+'</div>';
   const rules=earlyNote(pbWin(),S.pb.forceCur,"pb")+'<div class="note">Every leg must be '+({both:"an over or an under",over:"an over",under:"an under"})[pbSide()]+', hit at least '+Math.round(S.pb.minHr*100)+'% of '+({l5:"the last 5 games",l10:"the last 10 games",l20:"the last 20 games",szn:"this season\'s games",prev:"last season\'s games",h2h:"his games against tonight\'s opponent"})[pbWin()]+', be priced between '+am(S.pb.juice)+' and '+(S.pb.longest?am(S.pb.longest):"any plus price")+' ('+(S.pb.juice<MAX_JUICE?'<b style="color:var(--warn)">past '+MAX_JUICE+' is not recommended</b>':'never past '+MAX_JUICE+' by default')+') at a book you\'ve ticked, show a positive estimated edge, and come from a player averaging 20+ minutes who isn\'t listed out or doubtful. Players who changed teams are left out until they have games with their new team.</div>';
-  const nb=(S.pb.books||[]).length;
-  const setHtml='<details class="pbset" id="pbSet"'+((S.pbSetOpen!=null?S.pbSetOpen:window.innerWidth>700)?" open":"")+'><summary class="fsum"><span class="fs-t">⚙️ Your rules</span><span class="fs-s">'+S.legs+' legs · '+(S.pbMkt==="any"?"any market":(MKTS[S.pbMkt]||{}).short||S.pbMkt)+' · '+am(S.pb.juice)+' to '+(S.pb.longest?am(S.pb.longest):"any")+' · '+(pbSide()==="both"?"":pbSide()==="over"?"overs only · ":"unders only · ")+(WIN_LABEL[pbWin()]||"L10")+' '+Math.round(S.pb.minHr*100)+'%+ · '+nb+' book'+(nb!==1?"s":"")+(()=>{ const n=["clash","blowout","tough","oneTeam","help"].filter(pbCheck).length; return n?' · '+n+' check'+(n>1?"s":""):""; })()+'</span>'+(pbChanged()?'<button type="button" class="fs-rs" data-pbreset="1">↺ Reset</button>':'')+'<span class="fs-x">Edit</span></summary>'+ctl+rules+'</details>';
-  if(!S.players.length){ el.innerHTML='<div class="panel pb">'+pbTitle()+''+setHtml+emptyBlock("Waiting on today's player data","The builder needs player game logs and prices. It fills in once the daily feed has run.")+'</div>'; bindParlay(); return; }
-  if(S.pbGame) return renderSGP(el,setHtml,"");
-  if(!pb.legs.length){ el.innerHTML='<div class="panel pb">'+pbTitle()+''+setHtml+emptyBlock("No props qualify yet","Nothing clears these filters at the books you ticked. Loosen the juice or hit-rate filter, include alt lines, or enter prices for your other books on player pages.")+'</div>'; bindParlay(); return; }
-  const d=pb.legs.reduce((s,x)=>s*dec(x.odds),1), pe=pb.legs.reduce((s,x)=>s*x.pe,1), ip=1/d;
-  const legs=pb.legs.map(x=>legHtml(x)).join("");
-  el.innerHTML='<div class="panel pb">'+pbTitle()+''+setHtml+recBar("thr")+
-    '<div class="slip"><div><span class="lbl">Parlay odds</span><b class="num">'+am(decToAm(d))+'</b></div><div><span class="lbl">Book implies</span><b class="num">'+pct(ip)+'</b></div><div><span class="lbl">Estimated hit chance</span><b class="num">'+pct(pe)+'</b></div><div><span class="lbl">Qualifying props</span><b class="num">'+pb.pool+'</b></div><div class="slip-a"><button class="btn primary" id="pbLog">Log parlay</button><button class="btn" id="pbGo2">↻ Run it back</button></div></div>'+
-    (pbCheck("help")&&!S.pbGame?(pb.helpPair?'<div class="pbhelp">🤝 This ticket includes a helping pair: teammates whose assists and scoring tend to rise together.</div>':pbCheck("oneTeam")?'<div class="pbshort">🤝 Helping pairs need two teammates, so they can\'t be used with "One leg per team" ticked.</div>':'<div class="pbshort">🤝 No helping pair qualified tonight under your rules, so this ticket is built the usual way.</div>'):'')+
-    (pb.legs.length<S.legs?'<div class="pbshort">⚠️ Only '+pb.legs.length+' of '+S.legs+' legs pass your rules tonight'+((S.pbOneGame&&!S.pbGame&&((S.board&&S.board.games)||[]).length<S.legs)?' (there are only '+((S.board&&S.board.games)||[]).length+' games and you\'ve picked one leg per game)':'')+'. Loosen a filter, untick a check rule or allow more than one leg per game to fill it.</div>':'')+
-    legs+conflictsHtml(pb.legs.map(x=>({p:x.p,m:x.m,line:x.line,side:x.side})))+'<div class="callout">Estimates blend recent hit rates with the market\'s fair price, averaged across books. Each leg multiplies the risk, and books build extra margin into parlays. Treat this as a shortlist to research, not a bet slip. Parlay odds assume one book; check the real price on your slip.</div></div>';
+  const nb=(S.pb.books||[]).length, nck=["clash","blowout","tough","oneTeam","help"].filter(pbCheck).length;
+  const sum=(S.pbMkt==="any"?"":((MKTS[S.pbMkt]||{}).short||S.pbMkt)+' · ')+am(S.pb.juice)+' to '+(S.pb.longest?am(S.pb.longest):"any")+' · '+(WIN_LABEL[pbWin()]||"L10")+' '+Math.round(S.pb.minHr*100)+'%+'+(pbSide()==="both"?"":pbSide()==="over"?" · overs":" · unders")+' · '+nb+' book'+(nb!==1?"s":"")+(pbChanged()?' · edited':'');
+  const open=!!S.pbSetOpen, gear=thxGear(sum,open), panel=thxPanel(ctl+rules,open);
+  const N={2:"Two",3:"Three",4:"Four",5:"Five"}[S.legs]||S.legs;
+  const how=thxHow('<p>Most parlays are built on vibes. The Threat makes every leg try out first: it scans the games that haven\'t tipped and keeps only props that pass every test, a strong hit rate, a matchup that isn\'t a wall, a fair price, real minutes and no injury questions. The survivors get stacked into one ticket. Don\'t love it? <b>Run it back</b> builds a new one from different players.</p><ol><li>Set your rules with ⚙️ Rules</li><li>Build the ticket</li><li>Tap each leg and research it before you bet</li></ol>'+(earlyInfo()?'<p class="thx-fine">⚠️ Early season: hit rates still lean on last season, so the estimated chance runs optimistic.</p>':'')+recBar("thr")+'<p class="thx-fine">Estimates blend recent hit rates with the market\'s fair price, averaged across books. Each leg multiplies the risk, and books build extra margin into parlays. Treat this as a shortlist to research, not a bet slip. Parlay odds assume one book; check the real price on your slip.</p>');
+  const head=thxHead("⚡ The Threat","The "+threatName(S.legs),N+" legs. Every one has to earn its spot.",gear)+panel+how;
+  if(!S.players.length){ el.innerHTML='<div class="thx">'+head+thxEmpty("Waiting on today's player data","The builder needs player game logs and prices. It fills in once the daily feed has run.")+'</div>'; bindParlay(); return; }
+  if(S.pbGame){ S._thxHead=[gear,panel]; return renderSGP(el,"",""); }
+  if(!pb.legs.length){ el.innerHTML='<div class="thx">'+head+thxWhy()+'</div>'; bindParlay(); return; }
+  const d=pb.legs.reduce((s,x)=>s*dec(x.odds),1), pe=pb.legs.reduce((s,x)=>s*x.pe,1);
+  const pairIdx=pb.helpPair?new Set([0,1]):new Set();
+  const short=pb.legs.length<S.legs?'<div class="thx-sh">⚠️ Only '+pb.legs.length+' of '+S.legs+' legs pass your rules tonight'+((S.pbOneGame&&!S.pbGame&&((S.board&&S.board.games)||[]).length<S.legs)?' (one leg per game, and there are only '+((S.board&&S.board.games)||[]).length+' games)':'')+'. <button type="button" class="thx-lk" data-thxset="1">Loosen a rule</button></div>':'';
+  const cf=conflictsHtml(pb.legs.map(x=>({p:x.p,m:x.m,line:x.line,side:x.side})));
+  el.innerHTML='<div class="thx">'+head+'<div class="thx-slip" id="thxSlip">'+thxTop(d,pe)+short+'<div class="thx-legs">'+pb.legs.map((x,i)=>thxLeg(x,i,{pair:pairIdx.has(i)})).join("")+'</div>'+(cf?'<div class="thx-cf">'+cf+'</div>':'')+
+    '<div class="thx-act"><button class="thx-b pri" id="pbGo2">↻ Run it back</button><button class="thx-b" id="pbLog">Log parlay</button></div><div class="thx-ft">'+pb.pool+' props qualify tonight · tap a leg to research it</div></div></div>';
   bindParlay(pb,d);
 }
 function bindParlay(pb,d){
   const l=$("pbLegs"); if(l) l.onchange=()=>{S.legs=+l.value;renderParlay();};
   const m=$("pbMkt"); if(m) m.onchange=()=>{S.pbMkt=m.value;S.pbSeed=0;renderParlay();};
   const g=$("pbG"); if(g) g.onchange=()=>{ const v=g.value; if(v.startsWith("g:")){ S.pbGame=v.slice(2); S.pbMode="sgp"; } else { S.pbGame=""; S.pbMode="multi"; S.pbOneGame=v==="1"; } S.pbSeed=0; renderParlay(); window.scrollTo(0,0); };
-  const go=$("pbGo"); if(go) go.onclick=()=>{ S.pbSeed++; if(S.pbGame){ const b=buildParlay(); S.sgp[S.pbGame]=b.legs.map(sgpKey); if(!b.legs.length) toast("Nothing in this game clears your filters. Loosen them, or add props by hand below."); else if(b.legs.length<S.legs) toast("Only "+b.legs.length+" legs in this game clear your filters."); } renderParlay(); };
-  { const g2=$("pbGo2"); if(g2&&go) g2.onclick=()=>{ go.onclick(); window.scrollTo(0,0); }; const ps=$("pbSet"); if(ps) ps.ontoggle=()=>{ S.pbSetOpen=ps.open; }; }
+  const go=$("pbGo"); if(go) go.onclick=()=>{ const prev=(S._pbLast||[]).map(x=>x.p.pid); S.pbPrev=S.pbGame?[]:prev; S.pbSeed++; if(S.pbGame){ const b=buildParlay(); S.sgp[S.pbGame]=b.legs.map(sgpKey); if(!b.legs.length) toast("Nothing in this game clears your filters. Loosen them, or add props by hand below."); else if(b.legs.length<S.legs) toast("Only "+b.legs.length+" legs in this game clear your filters."); } renderParlay(); };
+  { const g2=$("pbGo2"); if(g2&&go) g2.onclick=()=>{ const prev=new Set((S._pbLast||[]).map(x=>x.p.pid)); go.onclick(); const now=S._pbLast||[], nw=now.filter(x=>!prev.has(x.p.pid)).length; toast(now.length?(nw?"New ticket · "+nw+" new leg"+(nw>1?"s":""):"Same legs: nothing else clears your rules"):"Nothing clears your rules"); const t=$("thxSlip"); if(t){ const r=t.getBoundingClientRect(); if(r.top<60||r.top>window.innerHeight*0.6) window.scrollBy({top:r.top-80,behavior:"smooth"}); } }; const ps=$("pbSet"); if(ps) ps.ontoggle=()=>{ S.pbSetOpen=ps.open; }; }
   const pbSet=(k,v)=>{ S.pb[k]=v; S.pbSeed=0; storeSet("cs_pb",S.pb); renderParlay(); };
   { const r=$("pbReset"); if(r) r.onclick=pbReset; document.querySelectorAll("[data-pbreset]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); pbReset(); }); }
   const a=$("pbAlt"); if(a) a.onchange=()=>pbSet("alts",a.value==="1");
@@ -7233,23 +7273,22 @@ function renderSGP(el,ctl,rules){
   const g=sgpGame(S.pbGame); if(!g){ S.pbGame=""; renderParlay(); return; }
   if(S.sgp[g.id]===undefined){ const pb=buildParlay(); S.sgp[g.id]=pb.legs.map(sgpKey); }
   const legs=sgpLegs(g.id), n=legs.length;
-  const head='<div class="sgphead"><div style="display:grid;gap:4px"><span class="pbk">🧩 Same-game parlay builder</span><h1 class="pbh1">Same-Game '+(n>=2?threatName(n):"Parlay")+'</h1><div class="note">'+mu(g.away.abbr,false,g.home.abbr)+' · '+esc(fmtTip(g.tip))+'. Tap props below to build it yourself, or let the builder pick.'+xp("sgp")+'</div></div>'+
-    '<button class="btn" id="sgpAll">‹ Pick another game</button></div>';
+  const TH=S._thxHead||["",""];
+  const head='<button class="thx-back" id="sgpAll">‹ All games</button>'+thxHead("🧩 "+esc(g.away.abbr+" @ "+g.home.abbr)+" · "+esc(fmtTip(g.tip)),"Same-Game "+(n>=2?threatName(n):"Parlay"),"Tap props below, or let the builder pick.",TH[0])+TH[1]+thxHow('<p>Tap props in the list below to add or remove them, or tap <b>Build it for me</b> to let the builder pick one leg per player that clears your rules. It skips legs that clash, like two scoring overs on the same team.</p><p class="thx-fine">Books price same-game parlays with a correlation adjustment and usually take a bigger cut, so the real SGP price on your slip will differ from the legs multiplied, often shorter. The estimated chance assumes the legs are independent: legs that help each other make it a bit higher, legs that clash make it lower.</p>');
   let slip;
   if(n){ const d=legs.reduce((s,x)=>s*dec(x.odds),1), pe=legs.reduce((s,x)=>s*x.pe,1);
-    slip='<div class="slip"><div><span class="lbl">Legs multiplied</span><b class="num">'+am(decToAm(d))+'</b></div><div><span class="lbl">Book implies</span><b class="num">'+pct(1/d)+'</b></div><div><span class="lbl">Estimated hit chance</span><b class="num">'+pct(pe)+'</b></div><div><span class="lbl">Legs</span><b class="num">'+n+'</b></div>'+
-      (n>=2?'<button class="btn primary" id="pbLog">Log parlay</button>':'')+'<button class="btn ghost" id="sgpClear">Clear slip</button></div>'+
-      legs.map(x=>legHtml(x,sgpKey(x))).join("")+conflictsHtml(legs.map(x=>({p:x.p,m:x.m,line:x.line,side:x.side})),true)+
-      '<div class="callout"><b>About the price.</b> Books price same-game parlays with a correlation adjustment, and usually take a bigger cut than on a regular parlay. The odds above just multiply each leg, so the real SGP price on your slip will differ, often shorter. The estimated chance assumes the legs are independent: legs that help each other (🤝 above) make it a bit higher, legs that clash make it lower.</div>';
-    slip+=(n===1?'<div class="note">Add at least one more leg to make it a parlay.</div>':''); }
-  else slip=emptyBlock("Your slip is empty","Tap any prop below to add it, or tap Build it for me to let the builder pick legs that clear your filters.");
+    const cf=conflictsHtml(legs.map(x=>({p:x.p,m:x.m,line:x.line,side:x.side})),true);
+    slip='<div class="thx-slip" id="thxSlip">'+thxTop(d,pe,"Legs multiplied")+(n===1?'<div class="thx-sh">Add at least one more leg to make it a parlay.</div>':'')+'<div class="thx-legs">'+legs.map((x,i)=>thxLeg(x,i,{rm:sgpKey(x)})).join("")+'</div>'+(cf?'<div class="thx-cf">'+cf+'</div>':'')+
+      '<div class="thx-act"><button class="thx-b pri" data-thxgo="pbGo">↻ Rebuild for me</button>'+(n>=2?'<button class="thx-b" id="pbLog">Log parlay</button>':'<button class="thx-b" id="sgpClear">Clear slip</button>')+'</div><div class="thx-ft">'+(n>=2?'<button type="button" class="thx-lk" id="sgpClear">Clear slip</button> · ':'')+'Real SGP price will differ from the legs multiplied</div></div>'; }
+  else slip=thxEmpty("Your slip is empty","Tap any prop below to add it, or let the builder pick legs that clear your rules.",'<button type="button" class="thx-b pri" data-thxgo="pbGo">Build it for me</button>');
   const on=new Set(S.sgp[g.id]||[]);
   const chip=x=>{ const k=sgpKey(x); return '<button class="sgpchip'+(on.has(k)?" on":"")+'" data-sgpadd="'+esc(k)+'" aria-pressed="'+on.has(k)+'">'+(on.has(k)?'<span class="sgck">✓</span>':'')+sideTag(x.side)+'<b class="num">'+x.line+'</b><span class="sgm">'+esc(MKTS[x.m].short)+'</span>'+amc(x.odds)+'<span class="hr '+hrClass(x.h10.r)+'">'+(x.h10.n?x.h10.h+"/"+x.h10.n:"—")+'</span></button>'; };
   const cols=sgpChoices(g).map(c=>'<div class="lucol"><div class="lbl">'+tchip(c.t.abbr)+' '+esc(c.t.name||"")+'</div>'+(c.players.map(x=>'<div class="sgpp"><div class="sgpp-h"><b>'+esc(x.p.name)+'</b><span class="psub">'+fx(x.mn,0)+' min'+statusTag(x.p)+'</span></div><div class="sgpchips">'+(()=>{ const all=S.sgpMore[x.p.pid]||S.pbMkt!=="any"; const vis=x.ch.filter(c=>all||SGP_CORE.has(c.m)||on.has(sgpKey(c))); const hid=x.ch.length-vis.length; return vis.map(chip).join("")+(hid?'<button class="sgpmore" data-sgpmore="'+esc(x.p.pid)+'">+'+hid+' more</button>':""); })()+'</div></div>').join("")||'<div class="note">No priced props yet.</div>')+'</div>').join("");
   const pick='<section class="gsec"><div class="dsec-h"><h3>Add props from '+esc(sgpTitle(g))+'</h3><span class="psub">Each player\'s likelier side at the main line, with his last-10 hit rate. Tap to add or remove.</span></div><div class="lugrid">'+cols+'</div></section>';
-  el.innerHTML='<div class="panel pb">'+head+ctl+'<div class="note">Build it for me picks one leg per player that clears your filters and skips legs that clash, like two scoring overs on the same team.</div>'+slip+pick+'</div>';
+  el.innerHTML='<div class="thx">'+head+slip+'</div><div class="panel pb thx-pick">'+pick+'</div>';
   bindParlay(n>=2?{legs,sgp:g}:null, n?legs.reduce((s,x)=>s*dec(x.odds),1):1);
   const all=$("sgpAll"); if(all) all.onclick=()=>{ S.pbGame=""; S.pbMode="sgp"; S.pbSeed=0; renderParlay(); window.scrollTo(0,0); };
+  el.querySelectorAll("#sgpClear").forEach(b=>b.onclick=()=>{ S.sgp[g.id]=[]; renderParlay(); });
   const cl=$("sgpClear"); if(cl) cl.onclick=()=>{ S.sgp[g.id]=[]; renderParlay(); };
   el.querySelectorAll("[data-sgpadd]").forEach(b=>b.onclick=()=>sgpToggle(g.id,b.dataset.sgpadd));
   el.querySelectorAll("[data-sgpmore]").forEach(b=>b.onclick=()=>{ S.sgpMore[b.dataset.sgpmore]=1; const y=window.scrollY; renderParlay(); window.scrollTo(0,y); });
@@ -11301,6 +11340,62 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+/* The Threat: one compact ticket slip (Midnight Court) */
+#view-parlay .thx{max-width:760px;margin:0 auto 12px;display:grid;gap:12px}
+#view-parlay .thx-pick{max-width:760px;margin:0 auto}
+.thx-hd{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.thx-ht{min-width:0}
+.thx-k{display:block;font:700 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--warm72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thx-hd h1{margin:3px 0 3px;font:400 32px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;color:var(--ink)}
+.thx-hd p{margin:0;font-size:13px;line-height:1.4;color:var(--muted)}
+.thx-hw,.thx-lk{border:0;background:none;padding:0;color:var(--warm72);font:600 13px var(--body);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.thx-lk{font-size:12px}
+.thx-gear{flex:none;display:grid;justify-items:end;gap:2px;max-width:48%;min-height:44px;padding:7px 12px;border-radius:12px;border:1px solid rgba(255,192,97,.3);background:rgba(12,18,34,.92);color:#e7e9f0;font:700 13px var(--body);cursor:pointer;text-align:right}
+.thx-gear small{font:500 10.5px/1.3 var(--body);color:#98a0b3;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.thx-gear[aria-expanded="true"]{border-color:#ffc061;box-shadow:0 0 0 1px #ffc061 inset}
+.thx-set,.thx-how{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.thx-set[hidden],.thx-how[hidden]{display:none!important}
+.thx-set .pbchecks{margin-top:10px}
+.thx-how p{margin:0 0 10px;font-size:13.5px;line-height:1.5}.thx-how ol{margin:0 0 10px;padding-left:20px;font-size:13px;display:grid;gap:2px}
+.thx-how .recbar{margin:0 0 10px;width:100%}
+.thx-fine{font-size:12px!important;color:var(--muted);line-height:1.45}
+.thx-back{justify-self:start;border:0;background:none;padding:2px 0;color:var(--muted);font:600 13px var(--body);cursor:pointer}
+.thx-slip{border-radius:18px;border:1px solid rgba(255,192,97,.24);background:#141a2b;color:#e7e9f0;overflow:hidden}
+.thx-tk{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:end;padding:14px 16px 12px;background:linear-gradient(160deg,rgba(255,192,97,.14),rgba(255,192,97,0) 70%);border-bottom:1px dashed rgba(255,255,255,.14)}
+.thx-tk small{display:block;font:700 10px var(--body);letter-spacing:.1em;text-transform:uppercase;color:#98a0b3}
+.thx-odds b{display:block;font:400 48px/.95 var(--display);letter-spacing:.02em;color:#ffc061}
+.thx-st{display:flex;gap:18px;justify-content:flex-end;text-align:right}
+.thx-st b{display:block;font:400 28px/1 var(--display);color:#fff}
+.thx-v{grid-column:1/-1;margin-top:8px;font:600 12.5px var(--body);color:#98a0b3}.thx-v.up{color:#3ccf8e}.thx-v.dn{color:#ef8b6b}
+.thx-sh{padding:10px 16px;font-size:12.5px;color:#e9b949;border-bottom:1px solid rgba(255,255,255,.07)}
+.thx-leg{border-bottom:1px solid rgba(255,255,255,.07)}
+.thx-leg.pair{box-shadow:inset 3px 0 0 #3ccf8e}
+.thx-leg>summary{list-style:none;display:grid;grid-template-columns:24px minmax(0,1fr) auto 12px;gap:10px;align-items:center;padding:11px 14px;cursor:pointer}
+.thx-leg>summary::-webkit-details-marker{display:none}
+.thx-leg>summary::after{content:"▾";color:#6f7890;font-size:12px}.thx-leg[open]>summary::after{content:"▴"}
+.thx-leg[open]>summary{background:rgba(255,255,255,.03)}
+.thx-n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,192,97,.14);color:#ffc061;font:700 12px var(--mono)}
+.thx-w{display:grid;gap:2px;min-width:0}
+.thx-w>b{font:700 15px/1.2 var(--body);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thx-l{font:600 12.5px var(--mono);color:#ffd9a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.thx-l i{font:500 11.5px var(--body);font-style:normal;color:#8d96ab;margin-left:8px}
+.thx-c{display:flex;gap:4px 10px;flex-wrap:wrap;font:600 11px var(--mono);color:#98a0b3}.thx-c .g{color:#3ccf8e}.thx-c .w{color:#e9b949}.thx-c .b{color:#ef8b6b}
+.thx-o{display:grid;justify-items:end;gap:1px}.thx-o b{font:600 16px var(--mono)}.thx-o small{font-size:10.5px;color:#8d96ab;white-space:nowrap}
+.thx-d{display:grid;gap:8px;padding:2px 14px 14px 48px;font-size:13px}
+.thx-d .thx-pl{display:flex;gap:6px;flex-wrap:wrap}
+.thx-d .lbl{font:700 10px var(--body);letter-spacing:.1em;text-transform:uppercase;color:#8d96ab}
+.thx-d ul{margin:0;padding-left:16px;display:grid;gap:3px;color:#b9c0cf;line-height:1.4}
+.thx-db{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.thx-cf{padding:8px 14px 0}.thx-cf>*{margin:0!important}
+.thx-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px 8px}
+.thx-b{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#1b2236;color:#e7e9f0;font:700 14px var(--body);cursor:pointer}
+.thx-b.pri{background:#ffc061;border-color:#ffc061;color:#1a1004}
+.thx-ft{padding:0 14px 12px;font-size:11.5px;color:#8d96ab;text-align:center}
+.thx-ft .thx-lk{color:#ffc061}
+.thx-empty{display:grid;gap:8px;justify-items:center;padding:24px 16px;border-radius:16px;border:1px dashed rgba(255,192,97,.32);background:#141a2b;color:#e7e9f0;text-align:center}
+.thx-empty>b{font:400 24px/1.05 var(--display);letter-spacing:.03em;text-transform:uppercase}
+.thx-empty p{margin:0;max-width:440px;font-size:13px;color:#98a0b3;line-height:1.45}
+.thx-eb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+@media (max-width:420px){.thx-hd h1{font-size:28px}.thx-odds b{font-size:42px}.thx-st{gap:12px}.thx-st b{font-size:24px}.thx-d{padding-left:14px}.thx-leg>summary{gap:8px;padding:11px 12px}}
 /* section switcher (Scouting Report | Stats, Props | The Threat, Record | Shot Log | Bankroll): full-width cards, easy to spot */
 #grpSwitch .hp-seg{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px!important;overflow:visible!important;margin:2px 0 6px}
 #grpSwitch .hp-seg button{display:flex!important;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px!important;padding:8px 14px!important;border-radius:14px!important;border:1px solid rgba(255,192,97,.28)!important;background:rgba(12,18,34,.92)!important;color:#e7e9f0!important;font:400 19px/1.05 var(--display)!important;letter-spacing:.04em!important;text-transform:uppercase;text-align:left;white-space:nowrap}
