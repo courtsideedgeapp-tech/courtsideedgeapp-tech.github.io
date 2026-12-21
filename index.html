@@ -9565,7 +9565,8 @@ function ceStats(){
   const P=S.players.filter(p=>!isOut(p));
   const MK=[["pts","PTS"],["reb","REB"],["ast","AST"],["fg3m","3PM"],["pra","PRA"],["stl","STL"],["blk","BLK"]];
   const chip=(attr,v,cur,lab,extra)=>'<button type="button" '+attr+'="'+v+'" aria-pressed="'+(String(v)===String(cur))+'">'+lab+(extra||'')+'</button>';
-  const modes='<div class="cst-modes">'+[["leaders","🏆","Leaders"],["trends","📈","Trends"],["match","🎯","Matchups"],["totals","📏","Totals"]].map(x=>'<button type="button" data-cstmode="'+x[0]+'" aria-pressed="'+(C.mode===x[0])+'"><span>'+x[1]+'</span>'+x[2]+'</button>').join("")+'</div>';
+  const modes='<div class="cst-modes">'+[["leaders","🏆","Leaders"],["trends","📈","Trends"],["match","🎯","Matchups"],["totals","📏","Totals"],["margins","📐","Margins"]].map(x=>'<button type="button" data-cstmode="'+x[0]+'" aria-pressed="'+(C.mode===x[0])+'"><span>'+x[1]+'</span>'+x[2]+'</button>').join("")+'</div>';
+  if(C.mode==="margins"){ let mp=""; try{ mp=cmgPanel(); }catch(e){ try{ console.error("cmg",e); }catch(_){} } return '<section class="cst"><p class="ceh-kick">the stat room</p>'+modes+mp+'</section>'; }
   if(C.mode==="totals"){ let tp=""; try{ tp=ttrPanel(); }catch(e){ try{ console.error("ttr",e); }catch(_){} } return '<section class="cst"><p class="ceh-kick">the stat room</p>'+modes+tp+'</section>'; }
   const mkRow='<div class="cst-chips">'+MK.map(x=>chip("data-cstm",x[0],C.m,x[1])).join("")+'</div>';
   const M=MKTS[C.m], U=M.short, LB=/\+/.test(M.label)?M.short:M.label.toLowerCase();
@@ -9605,9 +9606,31 @@ function ceStats(){
   }
   return '<section class="cst"><p class="ceh-kick">'+esc(kick)+'</p>'+modes+mkRow+body+'</section>';
 }
+// ---- winning / losing margin bands per team (1-5, 6-10, 11-15, 16-20, 21-25, 26+) ----
+const CMG_B=[[1,5],[6,10],[11,15],[16,20],[21,25],[26,999]];
+function cmgCount(abbr){ const g=(ttrGames(abbr)||[]).filter(x=>x.pts!=null&&x.opts!=null&&x.pts!==x.opts); const w=CMG_B.map(()=>0), l=CMG_B.map(()=>0);
+  for(const x of g){ const m=Math.abs(x.pts-x.opts), i=CMG_B.findIndex(b=>m>=b[0]&&m<=b[1]); if(i<0) continue; (x.pts>x.opts?w:l)[i]++; }
+  return {w,l,n:g.length,W:w.reduce((a,b)=>a+b,0),L:l.reduce((a,b)=>a+b,0)}; }
+function cmgTonight(abbr){ for(const g of (S.board&&S.board.games)||[]){ const sd=g.away.abbr===abbr?"away":g.home.abbr===abbr?"home":null; if(!sd) continue;
+    const ln=g.odds&&g.odds.spread&&g.odds.spread[sd]?g.odds.spread[sd].line:null; return {opp:g[sd==="away"?"home":"away"].abbr,ln,home:sd==="home"}; } return null; }
+function cmgCard(abbr){ const c=cmgCount(abbr); if(!c.n) return ''; const mx=Math.max(1,...c.w,...c.l), t=cmgTonight(abbr);
+  const fav=t&&t.ln!=null&&t.ln<0?-t.ln:null, dog=t&&t.ln!=null&&t.ln>0?t.ln:null;
+  const sv=fav!=null?fav:dog, hiW=sv!=null?CMG_B.findIndex(b=>Math.ceil(sv)>=b[0]&&Math.ceil(sv)<=b[1]):-1;
+  const pc=(k,n)=>n?Math.round(k/n*100)+'%':'';
+  const rows=CMG_B.map((b,i)=>'<div class="cmg-r'+(i===hiW?' on':'')+'"><span class="cmg-n l">'+(c.l[i]||'')+'</span><span class="cmg-b l"><i style="width:'+Math.round(c.l[i]/mx*100)+'%"></i></span><b>'+(b[1]>99?b[0]+'+':b[0]+'–'+b[1])+'</b><span class="cmg-b w"><i style="width:'+Math.round(c.w[i]/mx*100)+'%"></i></span><span class="cmg-n w">'+(c.w[i]||'')+'</span></div>').join("");
+  const close=c.w[0]+c.l[0], blow=c.w.slice(3).reduce((a,b)=>a+b,0)+c.l.slice(3).reduce((a,b)=>a+b,0);
+  const G=(ttrGames(abbr)||[]).filter(x=>x.pts!=null&&x.opts!=null), byW=v=>G.filter(x=>x.pts-x.opts>v).length, byL=v=>G.filter(x=>x.opts-x.pts>v).length;
+  const tn=t?'<span class="cmg-tn">Tonight '+(t.home?'vs ':'@ ')+esc(t.opp)+(t.ln!=null?' · '+(t.ln>0?'+':'')+t.ln+(fav!=null?' · won by more than '+fav+' in <b>'+byW(fav)+'</b> of '+c.n+' games':dog!=null?' · lost by more than '+dog+' in <b>'+byL(dog)+'</b> of '+c.n+' games':''):'')+'</span>':'';
+  return '<div class="cmg-card"><div class="cmg-hd">'+tchip(abbr)+'<span class="cmg-rec">'+c.W+'–'+c.L+'</span><span class="cmg-sm">close (1–5) <b>'+close+'</b> '+pc(close,c.n)+' · 16+ <b>'+blow+'</b> '+pc(blow,c.n)+'</span></div>'+
+    '<div class="cmg-ax"><span>Losses</span><span>margin</span><span>Wins</span></div>'+rows+tn+'</div>'; }
+function cmgPanel(){ const f=S.cmgF||(S.cmgF={w:"tonight"}); let L=ttrTeams();
+  const ord=[]; for(const g of ((S.board&&S.board.games)||[]).slice().sort((a,b)=>(a.tip||"").localeCompare(b.tip||""))) ord.push(g.away.abbr,g.home.abbr);
+  if(f.w==="tonight"&&ord.length) L=ord.filter(a=>L.includes(a)); else L=L.slice().sort((a,b)=>a.localeCompare(b));
+  return '<div class="cst-ttr cmg"><p class="cst-sub">How every game ended: losses to the left, wins to the right, by final margin. The highlighted band is where tonight\'s spread sits.</p><div class="cst-chips">'+[["tonight","Tonight"],["all","All 30"]].map(o=>'<button type="button" data-cmgw="'+o[0]+'" aria-pressed="'+(f.w===o[0])+'">'+o[1]+'</button>').join("")+'</div><div class="cmg-list">'+(L.map(cmgCard).join("")||'<div class="note">Team results arrive with the next refresh.</div>')+'</div></div>'; }
 function ceStatsBind(el){
   const C=S.cst; if(!el||!C) return;
   const re=()=>{ renderStats(); };
+  el.querySelectorAll("[data-cmgw]").forEach(b=>b.onclick=()=>{ (S.cmgF||(S.cmgF={})).w=b.dataset.cmgw; re(); });
   el.querySelectorAll("[data-cstmode]").forEach(b=>b.onclick=()=>{ C.mode=b.dataset.cstmode; C.n=10; re(); });
   el.querySelectorAll("[data-cstm]").forEach(b=>b.onclick=()=>{ C.m=b.dataset.cstm; C.n=10; re(); });
   el.querySelectorAll("[data-cstw]").forEach(b=>b.onclick=()=>{ C.win=b.dataset.cstw; C.n=10; re(); });
@@ -12103,7 +12126,18 @@ html[data-theme="light"] .mp-t1 .me-in{color:#b4540f}
 .ttr-od b{color:var(--ink);font-weight:700}
 .ttr-od.tough b{color:#ff8a6a}.ttr-od.soft b{color:#5fd39a}
 
-.cst-modes{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.cst-modes{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+@media (max-width:520px){.cst-modes{gap:4px!important}.cst-modes button{font-size:13px!important;letter-spacing:.02em!important;gap:0!important;padding:0 2px!important;min-width:0}.cst-modes button span{display:none}}
+.cmg-list{display:grid;gap:10px}@media (min-width:900px){.cmg-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cmg-card{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(10,15,28,.9);min-width:0}
+.cmg-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.cmg-rec{font:700 15px var(--mono)}.cmg-sm{margin-left:auto;font:500 11.5px var(--mono);color:var(--muted)}.cmg-sm b{color:var(--ink)}
+.cmg-ax{display:grid;grid-template-columns:1fr 64px 1fr;font:600 10px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}.cmg-ax span:first-child{text-align:left}.cmg-ax span:nth-child(2){text-align:center}.cmg-ax span:last-child{text-align:right}
+.cmg-r{display:grid;grid-template-columns:22px 1fr 64px 1fr 22px;align-items:center;gap:6px;min-height:24px;border-radius:6px}
+.cmg-r>b{text-align:center;font:600 12px var(--mono);color:#dfe4ee}
+.cmg-b{height:12px;position:relative}.cmg-b i{position:absolute;top:0;bottom:0;border-radius:3px}.cmg-b.l i{right:0;background:#ef5b6b}.cmg-b.w i{left:0;background:#3ccf8e}
+.cmg-n{font:600 12px var(--mono)}.cmg-n.l{text-align:right;color:#fca5a5}.cmg-n.w{color:#86efac}
+.cmg-r.on{background:rgba(255,192,97,.12);box-shadow:inset 0 0 0 1px rgba(255,192,97,.5)}.cmg-r.on>b{color:var(--warm72)}
+.cmg-tn{display:block;margin-top:8px;font:500 12.5px var(--body);color:var(--warm72)}.cmg-tn b{color:#fff}
 @media (max-width:560px){.cst-modes button{font-size:13.5px!important;gap:4px!important;padding:0 2px}.cst-modes button span{font-size:13px}}
 .cst,.cst-ttr,.cst-ttr .ttr-list,.cgh-ttr .ttr-list{min-width:0;max-width:100%}
 .ttr-card{min-width:0;max-width:100%;overflow:hidden}
