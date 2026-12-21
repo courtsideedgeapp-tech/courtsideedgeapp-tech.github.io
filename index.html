@@ -3570,6 +3570,7 @@ function pmClear(act){ const c=S.cs, D=CS_DEFAULT;
 function pmRerender(){ if(S.tab==="cheat") renderCheat(); else renderProps(); }
 function pmCount(kind){ const n=pmActive(kind).length-(kind==="cheat"?1:0); return n>0?n:0; }
 function mobileProps(kind,el,rows,shown){ if(!pmNarrow()) return; el.classList.add("pm-on");
+  if(kind==="props"){ try{ ptxProps(el,rows,shown); return; }catch(e){ try{ console.error("ptx",e); }catch(_){} } }
   const games=(S.board&&S.board.games)||[], cs=kind==="cheat";
   const gv=cs?S.cs.game:S.filterGame, mv=cs?S.cs.mkt:S.filterMkt;
   const gSel='<select class="pm-sel" id="pmG" aria-label="Game">'+[[cs?"all":"all","All games"]].concat(games.map(g=>[g.id,g.away.abbr+" @ "+g.home.abbr])).map(o=>'<option value="'+esc(o[0])+'"'+(String(gv)===String(o[0])?" selected":"")+'>'+esc(o[1])+'</option>').join("")+'</select>';
@@ -3600,6 +3601,101 @@ function mobileProps(kind,el,rows,shown){ if(!pmNarrow()) return; el.classList.a
   hd.querySelectorAll("[data-pcat]").forEach(b=>b.onclick=()=>{ S.pcat=b.dataset.pcat; S.rowsShown=40; pmRerender(); });
   hd.querySelectorAll("[data-psort]").forEach(b=>b.onclick=()=>{ const [a,d]=b.dataset.psort.split(":"); S.sort={k:a,d:+d}; S.rowsShown=40; pmRerender(); });
   const F=$("pmF"); if(F) F.onclick=()=>pmSheet(kind);
+  S._pmN=rows.length; }
+// ===== Props: sortable research table (one row per prop; tap a column to sort; unpriced props sink to the bottom) =====
+const PTX_COLS=[["name","Player",1],["ours","Grade",-1],["ev","EV",-1],["price","Price",-1],["l5","L5",-1],["l10","L10",-1],["szn","Season",-1],["proj","Proj",-1],["mu","Matchup",-1],["move","Move",-1],["min","Min",-1],["tip","Tip",1]];
+const PTX_LBL={name:"Player A–Z",ours:"Grade",ev:"EV",price:"Price",l5:"L5",l10:"L10",szn:"Season",proj:"Proj gap",mu:"Matchup",move:"Line move",min:"Minutes",tip:"Tip time"};
+function ptxSort(){ if(!S.ptS){ let v=null; try{ v=storeGet("ce_pts",null); }catch(e){} S.ptS=v&&v.k&&PTX_LBL[v.k]?v:{k:"ev",d:-1}; } return S.ptS; }
+function ptxCalc(r){ if(r._x) return r._x; const side=r.kind==="alt"?"over":r.side, p=r.p, m=r.m;
+  let est=null; try{ est=estFor(Object.assign({},r,{side})); }catch(e){}
+  let bp=null; try{ bp=bestPrice(p,m,r.line,side); }catch(e){}
+  const odds=bp&&bp.odds!=null?+bp.odds:null, ev=est!=null&&odds!=null?est*dec(odds)-1:null;
+  const fr=(h,n)=>n?{h,n,r:h/n}:null;
+  let sz=null; try{ const z=hit(p,m,r.line,"szn",side); if(z&&z.n) sz={h:z.h,n:z.n,r:z.h/z.n}; }catch(e){}
+  const pr=p.props&&p.props[m]; let mv=null;
+  try{ if(pr&&r.src!=="est"&&r.kind!=="alt"&&pr.line!=null&&+r.line===+pr.line){ const lo=pr.lineOpen!=null?+pr.lineOpen:null, ln=+pr.line;
+    if(lo!=null&&lo!==ln){ const t=(side==="under"?lo-ln:ln-lo)>0?1:-1; mv={t:"line",a:lo,b:ln,tw:t,mag:Math.abs(ln-lo)*10}; }
+    else { const so=side==="under"?pr.underOpen:pr.overOpen, sn=side==="under"?pr.under:pr.over; if(so!=null&&sn!=null&&+so!==+sn){ const d=impl(sn)-impl(so); if(Math.abs(d)>=0.015) mv={t:"price",a:+so,b:+sn,tw:d>0?1:-1,mag:Math.abs(d)*100}; } } } }catch(e){}
+  let l5m=null, szm=null; try{ const pl=played(p); l5m=avg(pl.slice(0,5).map(g=>g.min)); const cg=curGames(p); szm=cg.length?avg(cg.map(g=>g.min)):null; }catch(e){}
+  const g=((S.board&&S.board.games)||[]).find(x=>String(x.id)===String(p.gameId));
+  let em=""; try{ const bs=(badgesFor(r)||[]).filter(x=>!(typeof TF_RETIRED!=="undefined"&&TF_RETIRED&&EMO_HIDE.includes(x[0]))); em=bs.length?bs[0][0]:""; }catch(e){}
+  return r._x={side,est,bp,odds,ev,l5:fr(r.l5h,r.l5n),l10:fr(r.l10h,r.l10n),sz,mv,l5m,szm,g,tip:g&&g.tip?g.tip:"",em}; }
+function ptxVal(r,k){ const x=ptxCalc(r);
+  switch(k){ case "name": return String(r.name||"").toLowerCase(); case "ours": return x.est; case "ev": return x.ev; case "price": return x.odds!=null?dec(x.odds):null;
+    case "l5": return x.l5?x.l5.r+x.l5.n/1000:null; case "l10": return x.l10?x.l10.r+x.l10.n/1000:null; case "szn": return x.sz?x.sz.r+x.sz.n/10000:null;
+    case "proj": return r.pdiff; case "mu": return r.dvr; case "move": return x.mv?x.mv.tw*x.mv.mag:null; case "min": return x.l5m; case "tip": return x.tip||null; }
+  return null; }
+function ptxOrder(rows){ const so=ptxSort(), k=so.k, d=so.d;
+  const cmp=(a,b)=>{ const pa=ptxCalc(a).odds!=null?0:1, pb=ptxCalc(b).odds!=null?0:1; if(pa!==pb) return pa-pb;
+    const x=ptxVal(a,k), y=ptxVal(b,k); if(x==null&&y!=null) return 1; if(y==null&&x!=null) return -1;
+    if(x!=null&&y!=null&&x!==y) return (x>y?1:-1)*d; return (ptxCalc(b).est||0)-(ptxCalc(a).est||0); };
+  const out=rows.slice().sort(cmp);
+  if(!S.ptG) return out;
+  const gi={}; ((S.board&&S.board.games)||[]).slice().sort((a,b)=>(a.tip||"").localeCompare(b.tip||"")).forEach((g,i)=>gi[g.id]=i);
+  return out.map((r,i)=>[r,i]).sort((a,b)=>((gi[a[0].p.gameId]??99)-(gi[b[0].p.gameId]??99))||(a[1]-b[1])).map(z=>z[0]); }
+function ptxRow(r,i,hide){ const x=ptxCalc(r), M=MKTS[r.m]||{}, k=ptxSort().k, alt=r.kind==="alt", side=x.side;
+  const ln=M.yes?(side==="under"?"No":"Yes"):(side==="under"?"U ":"O ")+(alt?(r.line+0.5)+"+":r.line);
+  const tip=x.tip?fmtTip(x.tip).replace(" ET",""):"";
+  const c=(key,lbl,inner,cls)=>'<div class="ptx-c c-'+key+(k===key?' on':'')+(cls?' '+cls:'')+'" data-l="'+lbl+'">'+inner+'</div>';
+  const hr=o=>o?'<b class="'+(o.r>=0.7?"g":o.r>=0.5?"w":"b")+'">'+o.h+'/'+o.n+'</b>':'<b class="n">—</b>';
+  const gL=(()=>{ try{ return gradeOf(x.est)||""; }catch(e){ return ""; } })();
+  const dvSoft=r.dv?(side==="under"?r.dv.rank<=r.dv.of/3:r.dv.rank>r.dv.of*2/3):false, dvTough=r.dv?(side==="under"?r.dv.rank>r.dv.of*2/3:r.dv.rank<=r.dv.of/3):false;
+  const mvT=x.mv?(x.mv.t==="line"?(x.mv.b>x.mv.a?"▲ ":"▼ ")+x.mv.a+"→"+x.mv.b:am(x.mv.a)+"→"+am(x.mv.b)):"";
+  const dm=x.l5m!=null&&x.szm!=null?x.l5m-x.szm:null;
+  return '<div class="ptx-r'+(x.odds==null?' nop':'')+'" data-i="'+i+'" data-q="'+esc(String(r.name||"").toLowerCase())+'" tabindex="0" role="button" aria-label="Open '+esc(r.name)+'"'+(hide?' hidden':'')+' style="--tc:'+(TEAM_COL[r.team]||"#445")+'">'+
+    '<div class="ptx-c c-who"><b>'+(x.em?'<i>'+x.em+'</i>':'')+esc(r.name)+'</b><small>'+esc(r.team||"")+' '+(r.home?"vs":"@")+' '+esc(r.opp||"")+(tip&&(!S.filterGame||S.filterGame==="all")?' · '+esc(tip):'')+'</small>'+(r.p.status&&r.p.status!=="Active"?'<small class="st">'+esc(r.p.status)+'</small>':'')+'</div>'+
+    '<div class="ptx-c c-prop"><b>'+esc(ln)+'</b><small>'+esc(M.short||"")+(r.src==="est"?' · est':'')+'</small></div>'+
+    c("ours","Grade",'<span class="ptx-g '+(/^A/.test(gL)?"ga":/^B/.test(gL)?"gb":gL?"gc":"gn")+'">'+esc(gL||"—")+'</span><small>'+(x.est!=null?Math.round(x.est*100)+'%':'')+'</small>')+
+    c("ev","EV",x.ev!=null?'<b class="'+(x.ev>=0.02?"g":x.ev<=-0.02?"b":"n")+'">'+(x.ev>0?"+":x.ev<0?"−":"")+Math.abs(Math.round(x.ev*100))+'%</b>':'<b class="n">—</b>')+
+    c("price","Price",x.odds!=null?'<b>'+esc(am(x.odds))+'</b><small>'+esc(String((x.bp&&x.bp.book)||"").replace(" alt",""))+'</small>':'<b class="n">—</b><small>no line yet</small>')+
+    c("l5","L5",hr(x.l5))+c("l10","L10",hr(x.l10))+c("szn","Season",hr(x.sz))+
+    c("proj","Proj",r.proj!=null?'<b>'+fx(r.proj)+'</b>'+(r.pdiff!=null?'<small class="'+(r.pdiff>0?"g":"b")+'">'+(r.pdiff>0?"+":"")+fx(r.pdiff)+'</small>':''):'<b class="n">—</b>')+
+    c("mu","Matchup",r.dv?'<b class="'+(dvSoft?"g":dvTough?"b":"")+'">#'+r.dv.rank+'</b><small>vs '+esc(((POS_NAME[r.p.pos]||"pos").replace(/s$/,"")).slice(0,6))+'</small>':'<b class="n">—</b>')+
+    c("move","Move",x.mv?'<b class="'+(x.mv.tw>0?"g":"b")+'">'+esc(mvT)+'</b><small>'+(x.mv.tw>0?"toward":"against")+'</small>':'<b class="n">—</b>')+
+    c("min","Min",x.l5m!=null?'<b>'+fx(x.l5m,0)+'</b>'+(dm!=null&&Math.abs(dm)>=1.5?'<small class="'+(dm>0?"g":"b")+'">'+(dm>0?"+":"−")+fx(Math.abs(dm),0)+'</small>':'<small>L5</small>'):'<b class="n">—</b>')+
+    '<div class="ptx-c c-w">'+starBtn(r.p,r.m,r.line,side)+'</div></div>'; }
+function ptxProps(el,rows,shown){ el.classList.add("ptx-on");
+  const games=(S.board&&S.board.games)||[], so=ptxSort();
+  const gSel='<select class="pm-sel" id="pmG" aria-label="Game"><option value="all">All games</option>'+games.slice().sort((a,b)=>(a.tip||"").localeCompare(b.tip||"")).map(g=>'<option value="'+esc(g.id)+'"'+(String(S.filterGame)===String(g.id)?" selected":"")+'>'+esc(g.away.abbr+" @ "+g.home.abbr)+'</option>').join("")+'</select>';
+  const mSel='<select class="pm-sel" id="pmM" aria-label="Market"><option value="all">All markets</option>'+BOARD_MKTS.concat(YES_MKTS).map(m=>'<option value="'+m+'"'+(String(S.filterMkt)===String(m)?" selected":"")+'>'+esc(MKTS[m].label)+'</option>').join("")+'</select>';
+  const nAct=pmCount("props");
+  const bar='<div class="pm-bar">'+gSel+mSel+'<button type="button" class="pm-fb'+(nAct?' on':'')+'" id="pmF">⚙ Filters'+(nAct?' <b>'+nAct+'</b>':'')+'</button></div>';
+  const chips='<div class="pm-chips" id="pmChips">'+pmActive("props").join("")+'</div>';
+  const arrow=k=>so.k===k?(so.d<0?" ↓":" ↑"):"";
+  const sortChips='<div class="ptx-sb" role="group" aria-label="Sort by"><small>Sort</small>'+["ev","ours","price","l5","l10","szn","proj","mu","move","min","tip","name"].map(k=>'<button type="button" data-ptk="'+k+'" class="'+(so.k===k?'on':'')+'">'+PTX_LBL[k]+arrow(k)+'</button>').join("")+'</div>';
+  const ord=ptxOrder(rows), priced=ord.filter(r=>ptxCalc(r).odds!=null).length;
+  const q=S.ptQ||"";
+  const find='<div class="ptx-tools"><input type="search" id="ptxQ" class="ptx-q" placeholder="Find a player" value="'+esc(q)+'" autocomplete="off" aria-label="Find a player"><button type="button" class="ptx-gb'+(S.ptG?' on':'')+'" id="ptxG" aria-pressed="'+!!S.ptG+'">By game</button></div>';
+  const cnt='<div class="ptx-cnt"><span>'+priced+' priced · '+(ord.length-priced)+' no line yet'+(S._thinN?' · '+S._thinN+' inactive or new hidden':'')+'</span><span>sorted: '+esc(PTX_LBL[so.k])+(so.d<0?" ↓":" ↑")+'</span></div>';
+  const head='<div class="ptx-h" role="row"><span class="ptx-hc c-who" data-ptk="name">Player'+arrow("name")+'</span><span class="ptx-hc c-prop">Prop</span>'+PTX_COLS.filter(c=>c[0]!=="name"&&c[0]!=="tip").map(c=>'<button type="button" class="ptx-hc c-'+c[0]+(so.k===c[0]?' on':'')+'" data-ptk="'+c[0]+'">'+c[1]+arrow(c[0])+'</button>').join("")+'<span class="ptx-hc c-w"></span></div>';
+  let html="", lastG=null, divDone=false; const gmap={}; games.forEach(g=>gmap[g.id]=g);
+  ord.forEach((r,i)=>{ const hide=!q&&i>=shown;
+    if(S.ptG&&r.p.gameId!==lastG){ lastG=r.p.gameId; const g=gmap[lastG]; html+='<div class="ptx-gh" data-gh="'+esc(String(lastG))+'"'+(hide?' hidden':'')+'>'+(g?esc(g.away.abbr+" @ "+g.home.abbr)+' <small>'+esc(fmtTip(g.tip))+'</small>':'Other')+'</div>'; }
+    if(!S.ptG&&!divDone&&ptxCalc(r).odds==null&&i>0){ divDone=true; html+='<div class="ptx-div"'+(hide?' hidden':'')+'>No book line yet · research only, nothing to bet</div>'; }
+    html+=ptxRow(r,i,hide||(q&&String(r.name||"").toLowerCase().indexOf(q.toLowerCase())<0)); });
+  const more=!q&&ord.length>shown?'<div class="ptx-more"><button class="btn" type="button" id="ptxMore">Show '+Math.min(40,ord.length-shown)+' more</button><span class="psub">'+shown+' of '+ord.length+'</span></div>':'';
+  const table='<div class="ptx" id="ptx">'+head+'<div class="ptx-b">'+(html||'<div class="note" style="padding:14px">No props match these filters.</div>')+'</div>'+more+'</div>';
+  // swap the old controls and list for the table
+  const emo=el.querySelector(".emo-bar"); ["toolbar","cs-intro","csfilters"].forEach(c0=>el.querySelectorAll("."+c0).forEach(x=>x.remove()));
+  el.querySelectorAll(":scope>.note").forEach(x=>{ if(/props match/.test(x.textContent)) x.remove(); });
+  const board=el.querySelector(".panel.board"), anchor=board||el.querySelector(".split")||el.querySelector(".empty");
+  const wrap=document.createElement("div"); wrap.className="ptx-wrap"; wrap.innerHTML='<div class="pm-head ptx-head">'+bar+find+sortChips+chips+cnt+'</div>'+table;
+  if(anchor){ const ref=anchor.closest(".split")||anchor; ref.parentNode.insertBefore(wrap,ref); ref.remove(); } else el.appendChild(wrap);
+  if(emo){ const ch=wrap.querySelector("#pmChips"); emo.querySelectorAll(".emo-c").forEach(b=>ch.appendChild(b)); emo.remove(); }
+  const rr=()=>{ S.rowsShown=Math.max(40,S.rowsShown||40); renderProps(); };
+  const G=$("pmG"), Mm=$("pmM");
+  if(G) G.onchange=()=>{ S.filterGame=G.value; S.rowsShown=40; renderProps(); };
+  if(Mm) Mm.onchange=()=>{ S.filterMkt=Mm.value; S.rowsShown=40; renderProps(); };
+  wrap.querySelectorAll("[data-pmx]").forEach(b=>b.onclick=()=>pmClear(b.dataset.pmx));
+  const F=$("pmF"); if(F) F.onclick=()=>pmSheet("props");
+  wrap.querySelectorAll("[data-ptk]").forEach(b=>b.onclick=()=>{ const k=b.dataset.ptk, c=PTX_COLS.find(z=>z[0]===k); const cur=ptxSort(); S.ptS=cur.k===k?{k,d:-cur.d}:{k,d:c?c[2]:-1}; try{ storeSet("ce_pts",S.ptS); }catch(e){} rr(); });
+  { const g=$("ptxG"); if(g) g.onclick=()=>{ S.ptG=!S.ptG; rr(); }; }
+  { const m=$("ptxMore"); if(m) m.onclick=()=>{ S.rowsShown=(S.rowsShown||40)+40; const y=window.scrollY; renderProps(); window.scrollTo(0,y); }; }
+  { const qi=$("ptxQ"); if(qi) qi.oninput=()=>{ S.ptQ=qi.value.trim(); const v=S.ptQ.toLowerCase(); let n=0;
+      wrap.querySelectorAll(".ptx-r").forEach(r=>{ const i=+r.dataset.i, hit=v?r.dataset.q.indexOf(v)>=0:i<shown; r.hidden=!hit; if(hit) n++; });
+      wrap.querySelectorAll(".ptx-div,.ptx-gh").forEach(d=>d.hidden=!!v); const mr=wrap.querySelector(".ptx-more"); if(mr) mr.hidden=!!v; }; }
+  wrap.querySelectorAll(".ptx-r").forEach(row=>{ const r=ord[+row.dataset.i]; const go=e=>{ if(e&&e.target&&e.target.closest&&e.target.closest("button")) return; openPlayer(r.pid,r.m); };
+    row.onclick=go; row.onkeydown=e=>{ if(e.target===row&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); go(); } }; });
   S._pmN=rows.length; }
 function pmSeg(key,opts,cur){ return '<div class="seg pm-seg">'+opts.map(o=>'<button type="button" class="pl" data-pk="'+key+'" data-pv="'+esc(String(o[0]))+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+o[1]+'</button>').join("")+'</div>'; }
 function pmSheet(kind){ const cs=kind==="cheat", c=S.cs; let h='<div class="pm-sh">';
@@ -11340,6 +11436,66 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+/* Props: sortable research table */
+.ptx-wrap{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);min-width:0}
+.ptx-head{display:grid!important;gap:8px;grid-template-columns:minmax(0,1fr);min-width:0}.ptx-head>*{min-width:0;max-width:100%}
+.ptx-tools{display:flex;gap:8px;align-items:center}
+.ptx-q{flex:1;min-width:0;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#0e1528;color:var(--ink);font:500 14px var(--body)}
+.ptx-q:focus{outline:none;border-color:var(--warm72)}
+.ptx-gb{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#0e1528;color:var(--muted);font:600 12.5px var(--body);cursor:pointer}
+.ptx-gb.on{border-color:var(--warm72);color:var(--warm72)}
+.ptx-sb{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:1px 0}
+.ptx-sb::-webkit-scrollbar{display:none}
+.ptx-sb small{flex:none;font:700 9.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.ptx-sb button{flex:none;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:#0e1528;color:var(--muted);font:600 12px var(--body);white-space:nowrap;cursor:pointer}
+.ptx-sb button.on{background:var(--warm72);border-color:var(--warm72);color:#1a1004}
+.ptx-cnt{display:flex;justify-content:space-between;gap:8px;font:600 9.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 2px}
+.ptx{border-radius:14px;border:1px solid rgba(255,255,255,.08);background:#0d1222;overflow:hidden}
+#view-props.ptx-on{max-width:1240px}
+.ptx-h,.ptx-r{display:grid;grid-template-columns:minmax(150px,1.7fr) 74px 58px 56px 74px 50px 50px 58px 62px 70px 100px 50px 36px;grid-template-areas:"who prop ours ev price l5 l10 szn proj mu move min w";align-items:center;column-gap:6px;padding:0 12px}
+.ptx-h{position:sticky;top:0;z-index:2;background:#141a2b;border-bottom:1px solid rgba(255,255,255,.1);min-height:38px}
+.ptx-hc{border:0;background:none;padding:8px 0;font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#98a0b3;text-align:center;cursor:pointer;white-space:nowrap}
+.ptx-hc.c-who,.ptx-hc.c-prop{text-align:left}.ptx-hc.c-prop{cursor:default}
+.ptx-hc.on{color:#ffc061}
+.ptx-hc:hover{color:#fff}
+.ptx-r{min-height:52px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;color:#e7e9f0;box-shadow:inset 3px 0 0 var(--tc)}
+.ptx-r:hover{background:rgba(255,255,255,.03)}
+.ptx-r:focus-visible{outline:2px solid var(--warm72);outline-offset:-2px}
+.ptx-r[hidden],.ptx-div[hidden],.ptx-gh[hidden],.ptx-more[hidden]{display:none!important}
+.ptx-r.nop{opacity:.62}
+.ptx-c{display:grid;justify-items:center;gap:0;min-width:0;padding:7px 0;font:600 13px var(--mono);text-align:center}
+.ptx-c b{font-weight:600;white-space:nowrap}.ptx-c small{font:500 10.5px var(--body);color:#8d96ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ptx-c .g{color:#3ccf8e}.ptx-c .w{color:#e9b949}.ptx-c .b{color:#ef8b6b}.ptx-c .n{color:#5d6680}
+.ptx-c.on{background:rgba(255,192,97,.07)}
+.c-who{grid-area:who;justify-items:start;text-align:left}.c-who b{font:700 14px var(--body);color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis}.c-who b i{font-style:normal;margin-right:5px}.c-who small.st{color:#e9b949}
+.c-prop{grid-area:prop;justify-items:start}.c-prop b{color:#ffd9a0}
+.c-ours{grid-area:ours}.c-ev{grid-area:ev}.c-price{grid-area:price}.c-l5{grid-area:l5}.c-l10{grid-area:l10}.c-szn{grid-area:szn}.c-proj{grid-area:proj}.c-mu{grid-area:mu}.c-move{grid-area:move}.c-min{grid-area:min}.c-w{grid-area:w}
+.c-move b{font-size:11.5px}
+.ptx-g{display:inline-grid;place-items:center;min-width:32px;height:24px;padding:0 5px;border-radius:4px;font:400 16px/1 var(--display);letter-spacing:.02em}
+.ptx-g.ga{background:#ffc061;color:#1a0f02}.ptx-g.gb{background:#e8dccb;color:#1a0f02}.ptx-g.gc,.ptx-g.gn{border:1px solid rgba(238,240,246,.35);color:#e7e9f0}
+.c-w .star{width:32px;height:32px;border-radius:8px}
+.ptx-div,.ptx-gh{padding:9px 14px;font:700 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#98a0b3;background:#10172a;border-bottom:1px solid rgba(255,255,255,.06)}
+.ptx-gh{color:#ffc061;font-size:12px}.ptx-gh small{color:#98a0b3;font-weight:500;margin-left:6px}
+.ptx-more{display:flex;gap:10px;align-items:center;justify-content:center;padding:12px}
+@media (min-width:900px){.ptx-sb{display:none}}
+@media (max-width:899px){
+.ptx-h{display:none}
+.ptx-r{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-areas:"who who who who who price w" "prop prop ours ours ev ev ev" "l5 l10 szn proj mu move min";column-gap:4px;row-gap:2px;padding:8px 10px 9px 13px}
+.ptx-c{padding:2px 0}
+.c-price{justify-items:end;text-align:right}
+.c-prop{flex-direction:row;display:flex;gap:6px;align-items:baseline}.c-prop b{font-size:14px}
+.c-ours,.c-ev{display:flex;gap:6px;align-items:center;justify-content:flex-start}
+.c-ours small{overflow:visible;font-size:11px}
+.c-ev::before{content:attr(data-l);font:600 9px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#6f7890}
+.c-ev b{font-size:13.5px}
+.ptx-g{height:22px;min-width:30px;font-size:14px}
+.ptx-r .c-prop.on,.ptx-r .c-ours.on,.ptx-r .c-ev.on,.ptx-r .c-price.on{background:none}.ptx-r .c-ev.on b,.ptx-r .c-ours.on small,.ptx-r .c-price.on b{text-decoration:underline;text-decoration-color:#ffc061;text-underline-offset:3px}
+.c-l5,.c-l10,.c-szn,.c-proj,.c-mu,.c-move,.c-min{border-radius:6px;background:rgba(255,255,255,.035);padding:3px 0 4px;font-size:12px}
+.c-l5::before,.c-l10::before,.c-szn::before,.c-proj::before,.c-mu::before,.c-move::before,.c-min::before{content:attr(data-l);font:600 8.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#6f7890}
+.c-move b{font-size:10px}.c-move small{display:none}
+.ptx-c.on{background:rgba(255,192,97,.14)}
+.c-who b{font-size:15px}
+}
 /* The Threat: one compact ticket slip (Midnight Court) */
 #view-parlay .thx{max-width:760px;margin:0 auto 12px;display:grid;gap:12px}
 #view-parlay .thx-pick{max-width:760px;margin:0 auto}
