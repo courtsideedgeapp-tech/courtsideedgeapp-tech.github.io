@@ -9613,20 +9613,26 @@ function cmgCount(abbr){ const g=(ttrGames(abbr)||[]).filter(x=>x.pts!=null&&x.o
   return {w,l,n:g.length,W:w.reduce((a,b)=>a+b,0),L:l.reduce((a,b)=>a+b,0)}; }
 function cmgTonight(abbr){ for(const g of (S.board&&S.board.games)||[]){ const sd=g.away.abbr===abbr?"away":g.home.abbr===abbr?"home":null; if(!sd) continue;
     const ln=g.odds&&g.odds.spread&&g.odds.spread[sd]?g.odds.spread[sd].line:null; return {opp:g[sd==="away"?"home":"away"].abbr,ln,home:sd==="home"}; } return null; }
-function cmgCard(abbr){ const c=cmgCount(abbr); if(!c.n) return ''; const mx=Math.max(1,...c.w,...c.l), t=cmgTonight(abbr);
-  const fav=t&&t.ln!=null&&t.ln<0?-t.ln:null, dog=t&&t.ln!=null&&t.ln>0?t.ln:null;
-  const sv=fav!=null?fav:dog, hiW=sv!=null?CMG_B.findIndex(b=>Math.ceil(sv)>=b[0]&&Math.ceil(sv)<=b[1]):-1;
-  const pc=(k,n)=>n?Math.round(k/n*100)+'%':'';
-  const rows=CMG_B.map((b,i)=>'<div class="cmg-r'+(i===hiW?' on':'')+'"><span class="cmg-n l">'+(c.l[i]||'')+'</span><span class="cmg-b l"><i style="width:'+Math.round(c.l[i]/mx*100)+'%"></i></span><b>'+(b[1]>99?b[0]+'+':b[0]+'–'+b[1])+'</b><span class="cmg-b w"><i style="width:'+Math.round(c.w[i]/mx*100)+'%"></i></span><span class="cmg-n w">'+(c.w[i]||'')+'</span></div>').join("");
-  const close=c.w[0]+c.l[0], blow=c.w.slice(3).reduce((a,b)=>a+b,0)+c.l.slice(3).reduce((a,b)=>a+b,0);
-  const G=(ttrGames(abbr)||[]).filter(x=>x.pts!=null&&x.opts!=null), byW=v=>G.filter(x=>x.pts-x.opts>v).length, byL=v=>G.filter(x=>x.opts-x.pts>v).length;
-  const tn=t?'<span class="cmg-tn">Tonight '+(t.home?'vs ':'@ ')+esc(t.opp)+(t.ln!=null?' · '+(t.ln>0?'+':'')+t.ln+(fav!=null?' · won by more than '+fav+' in <b>'+byW(fav)+'</b> of '+c.n+' games':dog!=null?' · lost by more than '+dog+' in <b>'+byL(dog)+'</b> of '+c.n+' games':''):'')+'</span>':'';
-  return '<div class="cmg-card"><div class="cmg-hd">'+tchip(abbr)+'<span class="cmg-rec">'+c.W+'–'+c.L+'</span><span class="cmg-sm">close (1–5) <b>'+close+'</b> '+pc(close,c.n)+' · 16+ <b>'+blow+'</b> '+pc(blow,c.n)+'</span></div>'+
-    '<div class="cmg-ax"><span>Losses</span><span>margin</span><span>Wins</span></div>'+rows+tn+'</div>'; }
-function cmgPanel(){ const f=S.cmgF||(S.cmgF={w:"tonight"}); let L=ttrTeams();
-  const ord=[]; for(const g of ((S.board&&S.board.games)||[]).slice().sort((a,b)=>(a.tip||"").localeCompare(b.tip||""))) ord.push(g.away.abbr,g.home.abbr);
-  if(f.w==="tonight"&&ord.length) L=ord.filter(a=>L.includes(a)); else L=L.slice().sort((a,b)=>a.localeCompare(b));
-  return '<div class="cst-ttr cmg"><p class="cst-sub">How every game ended: losses to the left, wins to the right, by final margin. The highlighted band is where tonight\'s spread sits.</p><div class="cst-chips">'+[["tonight","Tonight"],["all","All 30"]].map(o=>'<button type="button" data-cmgw="'+o[0]+'" aria-pressed="'+(f.w===o[0])+'">'+o[1]+'</button>').join("")+'</div><div class="cmg-list">'+(L.map(cmgCard).join("")||'<div class="note">Team results arrive with the next refresh.</div>')+'</div></div>'; }
+function cmgLab(b){ return b[1]>99?b[0]+'+':b[0]+'–'+b[1]; }
+function cmgCell(k,n,mark){ return '<td class="'+(k?'':'z')+(mark?' on':'')+'"><b>'+k+'</b><small>'+(k&&n?Math.round(k/n*100)+'%':'–')+'</small></td>'; }
+function cmgGame(g){ const A=g.away.abbr, H=g.home.abbr, a=cmgCount(A), h=cmgCount(H); if(!a.n&&!h.n) return '';
+  const sp=g.odds&&g.odds.spread; const la=sp&&sp.away?sp.away.line:null, lh=sp&&sp.home?sp.home.line:null;
+  const fav=la!=null&&la<0?A:lh!=null&&lh<0?H:null, fl=fav===A?-la:fav===H?-lh:null, dog=fav===A?H:fav===H?A:null;
+  const bi=fl!=null?CMG_B.findIndex(b=>Math.ceil(fl)>=b[0]&&Math.ceil(fl)<=b[1]):-1;
+  const rows=CMG_B.map((b,i)=>'<tr><th>'+cmgLab(b)+'</th>'+cmgCell(a.w[i],a.n,fav===A&&i===bi)+cmgCell(h.w[i],h.n,fav===H&&i===bi)+'</tr>').join("");
+  const G=t=>(ttrGames(t)||[]).filter(x=>x.pts!=null&&x.opts!=null);
+  let foot='';
+  if(fav){ const gf=G(fav), gd=G(dog), cf=gf.filter(x=>x.pts-x.opts>fl).length, cd=gd.filter(x=>x.opts-x.pts>fl).length;
+    foot='<p class="cmg-f"><b>'+esc(fav)+'</b> won by more than '+fl+' in <b>'+cf+' of '+gf.length+'</b> games ('+(gf.length?Math.round(cf/gf.length*100):0)+'%) · <b>'+esc(dog)+'</b> lost by more than '+fl+' in <b>'+cd+' of '+gd.length+'</b> ('+(gd.length?Math.round(cd/gd.length*100):0)+'%)</p>'; }
+  return '<div class="cmg-card"><div class="cmg-hd">'+tchip(A)+'<span class="cmg-at">@</span>'+tchip(H)+(fav?'<span class="cmg-sp">'+esc(fav)+' −'+fl+'</span>':'')+'</div>'+
+    '<table class="cmg-t"><thead><tr><th>Wins by</th><th>'+esc(A)+' <small>'+a.W+'–'+a.L+'</small></th><th>'+esc(H)+' <small>'+h.W+'–'+h.L+'</small></th></tr></thead><tbody>'+rows+'</tbody></table>'+foot+'</div>'; }
+function cmgTeam(abbr){ const c=cmgCount(abbr); if(!c.n) return '';
+  const rows=CMG_B.map((b,i)=>'<tr><th>'+cmgLab(b)+'</th>'+cmgCell(c.w[i],c.n)+cmgCell(c.l[i],c.n)+'</tr>').join("");
+  return '<div class="cmg-card"><div class="cmg-hd">'+tchip(abbr)+'<span class="cmg-sp n">'+c.W+'–'+c.L+'</span></div><table class="cmg-t"><thead><tr><th>Margin</th><th>Won by</th><th>Lost by</th></tr></thead><tbody>'+rows+'</tbody></table></div>'; }
+function cmgPanel(){ const f=S.cmgF||(S.cmgF={w:"tonight"}); const games=((S.board&&S.board.games)||[]).slice().sort((a,b)=>(a.tip||"").localeCompare(b.tip||""));
+  const tonight=f.w==="tonight"&&games.length;
+  const body=tonight?games.map(cmgGame).join(""):ttrTeams().slice().sort((a,b)=>a.localeCompare(b)).map(cmgTeam).join("");
+  return '<div class="cst-ttr cmg"><p class="cst-sub">'+(tonight?'How often each team wins by each margin, out of all its games this season. Gold = the band tonight\'s spread falls in.':'Every team\'s wins and losses by final margin, with the share of all its games.')+'</p><div class="cst-chips">'+[["tonight","Tonight"],["all","All 30"]].map(o=>'<button type="button" data-cmgw="'+o[0]+'" aria-pressed="'+(f.w===o[0])+'">'+o[1]+'</button>').join("")+'</div><div class="cmg-list">'+(body||'<div class="note">Team results arrive with the next refresh.</div>')+'</div></div>'; }
 function ceStatsBind(el){
   const C=S.cst; if(!el||!C) return;
   const re=()=>{ renderStats(); };
@@ -12137,6 +12143,15 @@ html[data-theme="light"] .mp-t1 .me-in{color:#b4540f}
 .cmg-b{height:12px;position:relative}.cmg-b i{position:absolute;top:0;bottom:0;border-radius:3px}.cmg-b.l i{right:0;background:#ef5b6b}.cmg-b.w i{left:0;background:#3ccf8e}
 .cmg-n{font:600 12px var(--mono)}.cmg-n.l{text-align:right;color:#fca5a5}.cmg-n.w{color:#86efac}
 .cmg-r.on{background:rgba(255,192,97,.12);box-shadow:inset 0 0 0 1px rgba(255,192,97,.5)}.cmg-r.on>b{color:var(--warm72)}
+.cmg-at{color:var(--muted);font:600 13px var(--mono)}.cmg-sp{margin-left:auto;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,192,97,.5);color:var(--warm72);font:600 12px var(--mono)}.cmg-sp.n{border-color:var(--line);color:var(--ink)}
+.cmg-t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cmg-t th,.cmg-t td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
+.cmg-t thead th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right}.cmg-t thead th:first-child{text-align:left}.cmg-t thead small{font:500 11px var(--mono);text-transform:none;letter-spacing:0;margin-left:4px}
+.cmg-t tbody th{text-align:left;font:600 13px var(--mono);color:#dfe4ee;width:30%}
+.cmg-t td{text-align:right;white-space:nowrap}.cmg-t td b{font:700 15px var(--mono);color:#fff}.cmg-t td small{display:inline-block;min-width:38px;margin-left:8px;font:500 12px var(--mono);color:var(--muted)}
+.cmg-t td.z b{color:var(--faint)}
+.cmg-t td.on{background:rgba(255,192,97,.14);box-shadow:inset 0 0 0 1px rgba(255,192,97,.55)}.cmg-t td.on b,.cmg-t td.on small{color:var(--warm72)}
+.cmg-f{margin:8px 0 0;font:500 12.5px/1.45 var(--body);color:#c9cfdc}.cmg-f b{color:#fff}
 .cmg-tn{display:block;margin-top:8px;font:500 12.5px var(--body);color:var(--warm72)}.cmg-tn b{color:#fff}
 @media (max-width:560px){.cst-modes button{font-size:13.5px!important;gap:4px!important;padding:0 2px}.cst-modes button span{font-size:13px}}
 .cst,.cst-ttr,.cst-ttr .ttr-list,.cgh-ttr .ttr-list{min-width:0;max-width:100%}
