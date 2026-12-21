@@ -7298,7 +7298,18 @@ function ttrRtStrip(abbr){ const r=ttrRt(abbr); if(!r) return '';
   const tone=(k,rk)=>!rk?'':k==="p"?(rk<=top?' rk-fast':rk>=bot?' rk-slow':''):(rk<=top?' rk-good':rk>=bot?' rk-bad':'');
   const c=(l,v,rk,k)=>'<span class="ttr-rc'+tone(k,rk)+'"><span class="ttr-l">'+l+'</span><b>'+fx(v,1)+'</b>'+(rk?'<span class="ttr-rk">#'+rk+' of '+n+'</span>':'')+'</span>';
   const net=(r.ortg!=null&&r.drtg!=null)?r.ortg-r.drtg:null;
-  return '<div class="ttr-rt">'+c("Pace",r.pace,r.rp,"p")+c("Off rtg",r.ortg,r.ro,"o")+c("Def rtg",r.drtg,r.rd,"d")+(net!=null?'<span class="ttr-rc"><span class="ttr-l">Net</span><b class="'+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+fx(net,1)+'</b></span>':'')+'</div>'; }
+    let mg=null; try{ mg=ttrMarg(abbr); }catch(e){}
+  const mc=(l,v,rk,sign,cnt)=>v==null?'':'<span class="ttr-rc'+tone("o",rk)+'"><span class="ttr-l">'+l+' <i class="ttr-mn">'+cnt+'</i></span><b>'+sign+fx(v,1)+'</b>'+(rk?'<span class="ttr-rk">#'+rk+' of '+n+'</span>':'')+'</span>';
+  const mrow=mg&&(mg.w!=null||mg.l!=null)?'<div class="ttr-rt ttr-mg">'+mc("Win by",mg.w,mg.rw,"+",mg.nw+" W")+mc("Lose by",mg.l,mg.rl,"−",mg.nl+" L")+'</div>':'';
+  return '<div class="ttr-rt">'+c("Pace",r.pace,r.rp,"p")+c("Off rtg",r.ortg,r.ro,"o")+c("Def rtg",r.drtg,r.rd,"d")+(net!=null?'<span class="ttr-rc"><span class="ttr-l">Net</span><b class="'+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+fx(net,1)+'</b></span>':'')+'</div>'+mrow; }
+// average margin in wins and in losses, ranked across the league (wins: bigger = #1; losses: closest = #1)
+function ttrMarg(abbr){ const key=S.date+"|"+((S.board&&S.board.updatedAt)||""); if(!S._ttrM||S._ttrM.k!==key){ const m={};
+    for(const a of ttrTeams()){ const g=(ttrGames(a)||[]).filter(x=>x.pts!=null&&x.opts!=null&&x.pts!==x.opts); const W=g.filter(x=>x.pts>x.opts), L=g.filter(x=>x.pts<x.opts);
+      m[a]={w:W.length?W.reduce((t,x)=>t+x.pts-x.opts,0)/W.length:null, l:L.length?L.reduce((t,x)=>t+x.opts-x.pts,0)/L.length:null, nw:W.length, nl:L.length}; }
+    S._ttrM={k:key,m}; }
+  const M=S._ttrM.m, me=M[abbr]; if(!me) return null; const V=Object.values(M);
+  const rw=me.w==null?null:1+V.filter(x=>x.w!=null&&x.w>me.w).length, rl=me.l==null?null:1+V.filter(x=>x.l!=null&&x.l<me.l).length;
+  return Object.assign({rw,rl,n:V.length},me); }
 function ttrOpp(x){ return '<span class="ttr-o">'+(x.h?"vs ":"@ ")+esc(x.opp)+'</span>'; }
 function ttrBar(st,ln){ const lo=st.lo.pts, hi=st.hi.pts, w=Math.max(1,hi-lo), P=v=>Math.max(0,Math.min(100,(v-lo)/w*100));
   return '<div class="ttr-bar" aria-hidden="true"><i class="ttr-mid" style="left:'+P(st.q1)+'%;width:'+Math.max(2,P(st.q3)-P(st.q1))+'%"></i><i class="ttr-avg" style="left:'+P(st.avg)+'%"></i>'+(ln!=null?'<i class="ttr-ln" style="left:'+P(ln)+'%"></i>':'')+'</div>'; }
@@ -12102,6 +12113,7 @@ html[data-theme="light"] .mp-t1 .me-in{color:#b4540f}
 .cgh-ttr{margin:12px 0 4px}
 .cgh-ttr .ttr-rt{margin:2px 0 6px}
 .cgh-ttr .ttr-list,.cst-ttr .ttr-list{display:grid;gap:8px}
+.ttr-mg{margin-top:2px}.ttr-mn{font-style:normal;font:500 10px var(--mono);color:var(--muted);text-transform:none;letter-spacing:0}
 .ttr-rc .ttr-rk{display:inline-block;margin-top:2px;padding:1px 6px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font:600 11px var(--mono);color:#c9cfdc}
 .ttr-rc.rk-good .ttr-rk,.ttr-rc.rk-good b{color:#86efac}.ttr-rc.rk-good .ttr-rk{border-color:rgba(134,239,172,.45)}
 .ttr-rc.rk-bad .ttr-rk,.ttr-rc.rk-bad b{color:#fca5a5}.ttr-rc.rk-bad .ttr-rk{border-color:rgba(252,165,165,.45)}
