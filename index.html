@@ -9822,7 +9822,7 @@ function cePResearch(d){
       const br=d.querySelector(".dwho .badgerow"); if(br&&br.children.length){ const u=ul||rd.appendChild(document.createElement("ul")); if(!ul) u.className="cerd-w";
         [...br.children].forEach(n=>{ const li=document.createElement("li"); li.className="cep-note"; li.textContent=(n.textContent||"").trim(); u.appendChild(li); }); br.remove(); } } }catch(e){ try{ console.error("cep read",e); }catch(_){} }
   try{ cepStatLabels(card); }catch(e){}
-  try{ const hd=d.querySelector(".dwho .ssum-h"), sm=d.querySelector(".dwho .ssum"); if(hd&&sm){ const f=document.createElement("details"); f.className="cep-avg"; if(S.avgOpen) f.open=true;
+  try{ const hd=d.querySelector(".dwho .ssum-h"), sm=d.querySelector(".dwho .ssum"); if(hd&&sm){ hd.remove(); sm.remove(); } if(false){ const f=document.createElement("details"); f.className="cep-avg"; if(S.avgOpen) f.open=true;
       f.innerHTML='<summary><b>📊 Averages</b><small></small><i aria-hidden="true">▾</i></summary><div class="cep-avg-b"></div>'; const fb=f.querySelector(".cep-avg-b"); fb.appendChild(hd); fb.appendChild(sm);
       const lv=card.querySelector("#dLive"); (lv||card).insertAdjacentElement(lv?"afterend":"beforeend",f); f.ontoggle=()=>{ S.avgOpen=f.open; }; } }catch(e){}
   try{ if(r&&pl&&!d.querySelector(".cep-side")){ const sw=document.createElement("div"); sw.className="cep-side"; sw.setAttribute("role","group"); sw.setAttribute("aria-label","Which side");
