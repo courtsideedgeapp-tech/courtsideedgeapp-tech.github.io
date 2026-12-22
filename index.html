@@ -6761,7 +6761,9 @@ function blowAdj(p,x,sp){ if(sp==null) return null; const st=p.style, lr=lgGarRa
   if(st&&st.gp>=5&&st.nG>=3){ rate=Math.max(0.03,Math.min(0.5,(st.garG||0)/st.gp));
     if((st.garG||0)>=2){ const ownLoss=st.q4N/st.nG-st.q4G/st.garG, k=st.garG/(st.garG+3); loss=k*ownLoss+(1-k)*loss; own=true; } }
   const d=-(pB-rate)*loss; return {d:Math.max(-5,Math.min(3,d)), pB, rate, own}; }
-const MIN_CAL=0.3; // Dec 22: projected minutes above 28 are trimmed 30% of the excess (Nov review: 34+ ran +4.1 min high, n 163; Dec 20 night: +2.0, n 32; slope 0.74–0.86)
+const MIN_CAL=0.7, MIN_CAL_CAP=5; // Dec 22: blowout-tied trim. Projected minutes above 28 shrink only when the spread makes a blowout likelier than usual
+// (trim = excess over 28 × 0.7 × how much above a 6.5-pt game's blowout risk, capped at 5). Dec 20–21 (279 player-games): 28+ projections ran
+// +0.5 min in close games, −0.4 at 4.5–8.5, +2.8 at 8.5+ (n 103). A flat trim over-corrected close games and under-corrected blowouts.
 function minProj(p){
   if(p._mp&&p._mp.d===S.date) return p._mp.v;
   let v=null; const base=projMin(p);
@@ -6772,7 +6774,7 @@ function minProj(p){
       const fr=Math.min(6,vac.reduce((s,z)=>s+z.f,0)); if(fr>=1){ x+=fr; why.push("+"+fx(fr,0)+" with "+vac.map(z=>z.q.name.split(" ").slice(-1)[0]).join(", ")+" out"); } }
     const g=((S.board&&S.board.games)||[]).find(z=>z.id===p.gameId), sp=g&&g.odds&&g.odds.spread&&g.odds.spread.home&&g.odds.spread.home.line;
     { const rr=returnInfo(p); if(rr&&rr.tgt<x){ x=rr.tgt; why.push("minutes limit: "+(rr.k===0?"first game back":"game "+(rr.k+1)+" back")+" after missing "+rr.miss); } }
-    { const cut=Math.max(0,x-28)*MIN_CAL; if(cut>=0.3){ x-=cut; if(cut>=1) why.push("−"+fx(cut)+" heavy-minute calibration (34+ min projections ran ~2–4 min high)"); } }
+    { const rel=sp!=null?Math.max(0,pBlowout(sp)/pBlowout(6.5)-1):0, cut=Math.min(MIN_CAL_CAP,Math.max(0,x-28)*MIN_CAL*rel); if(cut>=0.3){ x-=cut; if(cut>=1) why.push("−"+fx(cut)+" blowout-risk trim ("+Math.abs(+sp)+"-pt spread: heavy-minute starters have sat more than projected)"); } }
     x=Math.min(x,40); let blow=1; { const bo=blowAdj(p,x,sp); if(bo&&Math.abs(bo.d)>=0.5){ blow=(x+bo.d)/x; x+=bo.d; why.push((bo.d>0?"+":"−")+fx(Math.abs(bo.d))+(bo.pB>bo.rate?(bo.d<0?" blowout risk":" extra garbage-time minutes"):" close game expected")+" ("+Math.abs(sp)+"-pt spread"+(bo.own?", based on his minutes in past blowouts":"")+")"); } }
     if(isB2B(p.team)&&x>=26){ x-=1; why.push("−1 back-to-back"); }
     const rec=curGames(p).slice(0,10).filter(z=>z.min>0).map(z=>z.min), sd=rec.length>=4?Math.sqrt(avg(rec.map(m=>(m-avg(rec))**2))):4;
