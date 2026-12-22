@@ -11556,7 +11556,9 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .slc-hp em.grd.g-a{background:#22c55e!important;color:#06240f!important}.slc-hp em.grd.g-b{background:#f5b942!important;color:#2a1a00!important}.slc-hp em.grd.g-c{background:#ff8a3d!important;color:#2b1100!important}.slc-hp em.grd.g-d{background:#ef4444!important;color:#fff!important}.slc-hp em.grd{box-shadow:0 1px 0 rgba(0,0,0,.25)}
 /* v2 balance + colour code: side pill (blue under / green over), dark grade chip with grade-coloured letter */
 .slc-p.slc-hp{gap:4px 12px;padding:9px 12px}
-.slc-hp small{font-size:13px!important;opacity:.8!important}
+.slc-hp small{font-size:15.5px!important;opacity:.85!important;letter-spacing:.04em!important}
+/* open Heat Check lists every pick, so the closed-tile headline name is redundant */
+#slcGrid .slc-c.on:has(.slc-hp) .slc-big{display:none!important}
 .slc-hp b{font-size:21px!important;display:flex;align-items:center;gap:7px}
 .slc-hp .sd,.mc-pk .sd{display:inline-block;padding:3px 6px 2px;border-radius:5px;font:inherit;font-size:.72em;letter-spacing:.06em;line-height:1;color:#fff}
 .slc-hp .sd-u{background:#1f4fb8}.slc-hp .sd-o{background:#177a45}
