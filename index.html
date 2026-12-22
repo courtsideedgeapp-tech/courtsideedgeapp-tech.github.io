@@ -6284,6 +6284,7 @@ function hcRestHtml(TT,top){ // every other prop that made Heat Check tonight, r
         '<span class="hcx-st">'+(r.odds!=null?'<b>'+amc(r.odds)+'</b>':'')+'</span>'+
         '<span class="hcx-st"><b class="'+(r.edge>0?"val":"neg")+'">'+(r.edge>0?"+":"")+Math.round(r.edge*100)+'</b><i>edge</i></span>'+
         gradeB(estFor(r))+starBtn(r.p,r.m,r.line,r.side)+'</div>'; }).join("")+'</div></details>'; }
+function hcLineC(r){ const u=r.side==="under"; return '<span class="sd '+(u?'sd-u':'sd-o')+'">'+(u?'UNDER':'OVER')+'</span> '+esc(r.line+' '+MKTS[r.m].short); }
 function hcLine(r){ return (r.side==="under"?"UNDER ":"OVER ")+r.line+" "+MKTS[r.m].short; }
 function ceShort(n){ const w=String(n||"").split(" "); return w.length>1?w[0][0]+". "+w.slice(1).join(" "):n; }
 function ceBookPill(){ return '<label class="ce-pill ce-sel"><span class="sr">Book</span><select id="hcBookSel" aria-label="Book">'+HC_BOOKS.map(b=>'<option value="'+b[0]+'"'+(hcBook()===b[0]?' selected':'')+'>'+b[1]+'</option>').join("")+'</select></label>'; }
@@ -10393,7 +10394,7 @@ function ceSlcCells(TT,top){
     if(!games.length||!(S.players||[]).length){ big="3:15"; sup="PM"; sub="board drops"; x='<h3>Board drops around 3:15 PM</h3><p>The three strongest props of the night land with tonight\'s lines.</p>'+recLine; }
     else if(graded){ try{ const r=(S.records||[]).find(z=>(z.date||z.id)===S.date), t=recTotals([r]); big=t.top[1]?t.top[0]+"–"+(t.top[1]-t.top[0]):"—"; sub="tonight · final"; x='<h3>Tonight is graded</h3><div class="slc-dots cer-dots">'+(r.top||[]).map(z=>'<i class="'+(z.r==="hit"?'hit':z.r==="miss"?'miss':'push')+'"></i>').join("")+'</div>'+recLine+go('data-tool="record"','Full results ›'); }catch(e){} }
     else if(top&&top.length){ const e0=est(top[0]); big=e0!=null?String(Math.round(e0*100)):"—"; sup=e0!=null?"%":""; sub=ceSlcShort(top[0].name||top[0].p.name)+" · "+ceSlcMk(top[0]);
-      x='<div class="slc-pl">'+top.map((r,k)=>{ const e=est(r); const g=e!=null?gradeOf(e):null; return '<button type="button" class="slc-p slc-hp" data-slchc="'+k+'" style="--tc:'+(TEAM_COL[r.p.team]||"#445")+'"><span class="slc-pn">'+(k+1)+'</span><small>'+esc(ceSlcShort(r.name||r.p.name))+(r.p.team?' · '+esc(r.p.team):'')+'</small><b>'+esc(hcLine(r))+'</b>'+(g?'<em class="grd '+gradeCls(g)+'">'+esc(g)+'</em>':'<em class="grd">—</em>')+'<strong>'+(e!=null?Math.round(e*100)+'%':'')+'</strong></button>'; }).join("")+'</div>'+recLine+(()=>{ try{ return ceStatusLine(top); }catch(e){ return ""; } })()+go('data-hcall="0"','Review all '+top.length+' ›'); }
+      x='<div class="slc-pl">'+top.map((r,k)=>{ const e=est(r); const g=e!=null?gradeOf(e):null; return '<button type="button" class="slc-p slc-hp" data-slchc="'+k+'" style="--tc:'+(TEAM_COL[r.p.team]||"#445")+'"><span class="slc-pn">'+(k+1)+'</span><small>'+esc(ceSlcShort(r.name||r.p.name))+(r.p.team?' · '+esc(r.p.team):'')+'</small><b>'+hcLineC(r)+'</b>'+(g?'<em class="grd '+gradeCls(g)+'">'+esc(g)+'</em>':'<em class="grd">—</em>')+'<strong>'+(e!=null?Math.round(e*100)+'%':'')+'</strong></button>'; }).join("")+'</div>'+recLine+(()=>{ try{ return ceStatusLine(top); }catch(e){ return ""; } })()+go('data-hcall="0"','Review all '+top.length+' ›'); }
     else { big="0"; sub="nothing cleared the bar"; let cc=[]; try{ cc=ceClosest(top); }catch(e){}
       x='<h3>Nothing cleared the bar</h3><p>No picks tonight. Closest calls, not picks:</p><div class="slc-pl">'+cc.map(r=>'<button type="button" class="slc-p" data-pl="'+esc(r.pid)+'" data-m="'+r.m+'" style="--tc:'+(TEAM_COL[r.team]||"#445")+'"><b>'+esc(ceSlcShort(r.name))+'</b><small>'+esc(ceSlcMk(r))+' · '+esc(r._why)+'</small><strong>'+(r._edge>0?'+':'')+Math.round(r._edge*100)+'</strong></button>').join("")+'</div>'+recLine; }
     C.push({id:"hc",e:"🔥",lab:"Heat Check",big,sup,sub,x,cls:"slc-hot"}); }
@@ -10509,7 +10510,7 @@ function ceHCReview(top,k0){
         const kick=k<top.length?(NW[top.length]||top.length)+' on the stage tonight — the light\'s on no. '+(k+1):'also cleared the bar';
         return '<p class="mc-kick">'+kick+'</p><p class="mc-who">'+esc(fst?fst+' · ':'')+esc(p.team)+(p.home?' vs ':' @ ')+esc(p.opp||"")+(tip?' · '+esc(tip):'')+'</p>'+
           '<h2 class="mc-nm" style="--nl:'+Math.max(4,lst.length)+'">'+esc(lst)+'</h2>'+
-          '<div class="mc-pl"><strong class="mc-pc">'+(e!=null?Math.round(e*100):'—')+'<sup>%</sup></strong><div class="mc-pt"><b class="mc-ln">'+esc(hcLine(r))+'</b>'+gradeB(e,true)+'<small>'+(lk?esc(lk)+' · ':'')+'fair '+fair+(r.odds!=null?' · '+esc(r.book||"book")+' '+am(r.odds):'')+(ed!=null?' · <i class="'+(ed>=0.02?'up':ed<=-0.02?'dn':'')+'">'+(ed>0?'+':'')+Math.round(ed*100)+'% edge</i>':'')+'</small></div></div>'+
+          '<div class="mc-pl"><strong class="mc-pc">'+(e!=null?Math.round(e*100):'—')+'<sup>%</sup></strong><div class="mc-pt"><b class="mc-ln">'+hcLineC(r)+'</b>'+gradeB(e,true)+'<small>'+(lk?esc(lk)+' · ':'')+'fair '+fair+(r.odds!=null?' · '+esc(r.book||"book")+' '+am(r.odds):'')+(ed!=null?' · <i class="'+(ed>=0.02?'up':ed<=-0.02?'dn':'')+'">'+(ed>0?'+':'')+Math.round(ed*100)+'% edge</i>':'')+'</small></div></div>'+
           (vals.length?'<div class="mc-card mc-l5"><small class="mc-cap">last '+vals.length+' · <span class="mc-h5">'+h5+'/'+vals.length+'</span> '+(un?'under':'over')+' <span class="mc-lv">'+r.line+'</span>'+(h10&&h10.n?' · L10 '+h10.h+'/'+h10.n:'')+'</small><div class="mc-bars" data-mx="'+mx+'">'+vals.map(v=>'<i data-v="'+v+'" class="'+(ok(v)?'hit':'')+'" style="height:'+Math.max(5,Math.round(v/mx*100))+'%"></i>').join("")+'<em style="bottom:'+Math.round(+r.line/mx*1000)/10+'%"></em></div><div class="mc-lb">'+vals.map(v=>'<b>'+fx(v,0)+'</b>').join("")+'</div><div class="mc-step" data-k="'+k+'"><button type="button" data-st="-1" aria-label="Lower the line">−</button><span>line <b class="mc-lv2">'+r.line+'</b></span><button type="button" data-st="1" aria-label="Raise the line">+</button><button type="button" class="mc-rs0" hidden>↺ '+r.line+'</button></div></div>':'')+
           '<div class="mc-card mc-cvw"><small class="mc-cap">drag the line — the chance follows<span class="mc-rd"></span></small><svg class="mc-cv" data-k="'+k+'" viewBox="0 0 300 100" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Drag to move the line"></svg></div>';
       })()+pod(k)+
@@ -10517,7 +10518,7 @@ function ceHCReview(top,k0){
       '<div class="cep-tiles hcr-tiles">'+tiles+'</div>'+(cs?'<div class="hcr-cs">'+cs+'</div>':'')+(rd?'<div class="hcr-rd">'+rd+'</div>':'')+'</section>'; };
   const also=((S._qlTop||[]).slice(top.length)).filter(r=>r&&r.p); const allP=top.concat(also);
   function pod(sel){ const tile=(r,k,big)=>{ let e=null; try{ e=estFor(r); }catch(_){} const nm=String(r.name||r.p.name||""), q=nm.indexOf(" "), ln=q>0?nm.slice(q+1):nm, g=e!=null?gradeOf(e):null;
-      return '<button type="button" class="mc-pos'+(big?'':' sm')+(k===sel?' on':'')+'" data-hcsel="'+k+'" style="--tc:'+(TEAM_COL[r.p.team]||"#445")+'">'+(big?'<i aria-hidden="true">🔥</i>':'')+'<b>'+esc(ln)+'</b><small class="mc-pk">'+esc(hcLine(r))+'</small><span><strong>'+(e!=null?Math.round(e*100)+'%':'—')+'</strong>'+(g?'<em class="grd '+gradeCls(g)+'">'+esc(g)+'</em>':'')+'</span></button>'; };
+      return '<button type="button" class="mc-pos'+(big?'':' sm')+(k===sel?' on':'')+'" data-hcsel="'+k+'" style="--tc:'+(TEAM_COL[r.p.team]||"#445")+'">'+(big?'<i aria-hidden="true">🔥</i>':'')+'<b>'+esc(ln)+'</b><small class="mc-pk">'+hcLineC(r)+'</small><span><strong>'+(e!=null?Math.round(e*100)+'%':'—')+'</strong>'+(g?'<em class="grd '+gradeCls(g)+'">'+esc(g)+'</em>':'')+'</span></button>'; };
     return '<div class="mc-stage"><div class="mc-pod">'+top.map((r,k)=>tile(r,k,true)).join("")+'</div><div class="mc-floor"></div>'+
       (also.length?'<p class="mc-alsoh"><b>Also cleared the bar</b><em>'+also.length+'</em><small>ranked by edge · graded apart from the top '+top.length+'</small></p><div class="mc-pod mc-also">'+also.map((r,i)=>tile(r,top.length+i,false)).join("")+'</div><div class="mc-floor"></div>':'')+'</div>'; }
   let st=""; try{ st=ceStatusLine(top); }catch(_){}
@@ -11553,6 +11554,17 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .slc-hp b{grid-area:b;font:400 24px/1 var(--display)!important;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:1}
 .slc-hp em.grd{grid-area:g;justify-self:end;display:inline-block;min-width:0;height:auto;padding:4px 9px;border-radius:6px;font:400 18px/1 var(--display);font-style:normal;background:rgba(0,0,0,.28);color:#fff}
 .slc-hp em.grd.g-a{background:#22c55e!important;color:#06240f!important}.slc-hp em.grd.g-b{background:#f5b942!important;color:#2a1a00!important}.slc-hp em.grd.g-c{background:#ff8a3d!important;color:#2b1100!important}.slc-hp em.grd.g-d{background:#ef4444!important;color:#fff!important}.slc-hp em.grd{box-shadow:0 1px 0 rgba(0,0,0,.25)}
+/* v2 balance + colour code: side pill (blue under / green over), dark grade chip with grade-coloured letter */
+.slc-p.slc-hp{gap:4px 12px;padding:9px 12px}
+.slc-hp small{font-size:13px!important;opacity:.8!important}
+.slc-hp b{font-size:21px!important;display:flex;align-items:center;gap:7px}
+.slc-hp .sd,.mc-pk .sd{display:inline-block;padding:3px 6px 2px;border-radius:5px;font:inherit;font-size:.72em;letter-spacing:.06em;line-height:1;color:#fff}
+.slc-hp .sd-u{background:#1f4fb8}.slc-hp .sd-o{background:#177a45}
+.slc-hp em.grd{background:#141826!important;border:1px solid rgba(0,0,0,.35);font-size:17px;padding:4px 9px}
+.slc-hp em.grd.g-a{background:#141826!important;color:#3fd07a!important}.slc-hp em.grd.g-b{background:#141826!important;color:#f5b942!important}.slc-hp em.grd.g-c{background:#141826!important;color:#ff9a52!important}.slc-hp em.grd.g-d{background:#141826!important;color:#ff6b6b!important}
+.mc-pk .sd{padding:2px 4px 1px;font-size:.8em}
+.mc-pk .sd-u,.mc-ln .sd-u{background:#2457c9}.mc-pk .sd-o,.mc-ln .sd-o{background:#1a8a4e}
+.mc-ln .sd{display:inline-block;padding:3px 6px 2px;border-radius:5px;font:inherit;font-size:.72em;letter-spacing:.06em;line-height:1;color:#fff;vertical-align:.12em}
 .slc-hp strong{grid-area:s;justify-self:end;font:500 11px/1 var(--mono)!important;opacity:.7}
 .mc-pos small.mc-pk{font:400 14px/1.05 var(--display);letter-spacing:.02em;text-transform:uppercase;opacity:1;color:inherit}
 .mc-pos.sm small.mc-pk{font-size:12.5px}
