@@ -6940,15 +6940,15 @@ function liveAgo(){ const L=liveFor(); if(!L||!L.updatedAt) return ""; return ne
 function liveProp(p,m,line,side){
   const g=liveGame(p.gameId); if(!g||g.state==="pre") return null;
   const st=liveStat(p); const dnp=!!(st&&st.dnp); const v=st&&!dnp?MKTS[m].f(st):0; const over=side!=="under";
-  let res="live";
-  if(dnp&&g.final) res="void";
-  else if(over){ if(v>line) res="hit"; else if(g.final) res="miss"; }
-  else { if(v>line) res="miss"; else if(g.final) res="hit"; }
+  let res="live"; const fin=g.final&&!g.rtOnly;
+  if(dnp&&fin) res="void";
+  else if(over){ if(v>line) res="hit"; else if(fin) res="miss"; else if(g.final) res="wait"; }
+  else { if(v>line) res="miss"; else if(fin) res="hit"; else if(g.final) res="wait"; }
   return {v,res,g,st,dnp,min:st&&st.min||0,over};
 }
 function liveTag(p,m,line,side,big){
   const L=liveProp(p,m,line,side); if(!L) return "";
-  const lab=L.res==="hit"?"✅ Hit":L.res==="miss"?"❌ Miss":L.res==="void"?"Did not play":"● Live";
+  const lab=L.res==="hit"?"✅ Hit":L.res==="miss"?"❌ Miss":L.res==="void"?"Did not play":L.res==="wait"?"⏳ Final · box score pending":"● Live";
   const pv=Math.max(0,Math.min(100,L.v/Math.max(+line,0.5)*100));
   return '<div class="lv lv-'+L.res+(L.over?" lv-o":" lv-u")+(big?" big":"")+'"><span class="lv-l">'+lab+'</span><span class="lv-v num">'+fx(L.v,0)+' <span class="psub">/ '+line+'</span></span>'+
     (L.res==="live"?'<span class="lv-bar" aria-hidden="true"><i style="width:'+pv+'%"></i></span><span class="lv-c">'+esc(clockTxt(L.g))+(L.min?' · '+fx(L.min,0)+' min':'')+'</span>':'')+'</div>';
@@ -7005,8 +7005,8 @@ const RT_RANK={pre:0,in:1,post:2};
 function rtMerge(){ const R=S._rt; if(!R||!S.live||S.live.date!==R.date) return false; let ch=false; S.live.games=S.live.games||{};
   for(const id in R.games){ const n=R.games[id], o=S.live.games[id];
     const newer=!o||(RT_RANK[n.state]||0)>(RT_RANK[o.state]||0)||(n.state===o.state&&((+n.period||0)>(+o.period||0)||((n.away&&n.away.score||0)+(n.home&&n.home.score||0))>((o.away&&o.away.score||0)+(o.home&&o.home.score||0))||((+n.period||0)===(+o.period||0)&&n.clock!==o.clock)));
-    if(newer&&(!o||JSON.stringify(o)!==JSON.stringify(n))){ S.live.games[id]=Object.assign({},o||{},n); ch=true; } }
-  if(ch&&R.games&&Object.keys(S.live.games).length) S.live.allFinal=Object.values(S.live.games).every(g=>g.final);
+    if(newer&&(!o||JSON.stringify(o)!==JSON.stringify(n))){ const rtOnly=!!n.final&&!(o&&o.final&&!o.rtOnly); S.live.games[id]=Object.assign({},o||{},n,{rtOnly}); ch=true; } }
+  if(ch&&R.games&&Object.keys(S.live.games).length) S.live.allFinal=Object.values(S.live.games).every(g=>g.final&&!g.rtOnly);
   return ch; }
 let rtBusy=false;
 async function rtPoll(){
