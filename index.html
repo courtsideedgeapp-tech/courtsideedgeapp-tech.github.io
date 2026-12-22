@@ -2945,11 +2945,12 @@ function rollUpdate(){ // called by the snapshot job: lock every game tipping so
   let P, pool; if(!prev){ S._lockOv={date:S.date,mode:"roll",games:{},at:"new",posted:[]}; S._rp=null; }
   try{ P=recPicks(); pool=topPool(); } finally{ if(!prev){ S._lockOv=null; S._rp=null; } } const G=(S.board&&S.board.games)||[];
   const due=G.filter(g=>!L.games[String(g.id)]&&!gStarted(g)&&g.tip&&Date.parse(g.tip)-now<=ROLL_WIN);
+  try{ ge2Watch(L,G,new Date(now).toISOString()); }catch(e){}
   const at=new Date(now).toISOString(), sr=r=>({pid:r.p.pid,m:r.m,l:r.line,s:"over",o:r.odds!=null?+r.odds:null,b:r.book||null,u:r.su,d:r.sd});
   for(const g of due){ const gid=String(g.id), inG=r=>rowGid(r)===gid&&!r.locked, tops=P.top.filter(inG);
     L.games[gid]={at,tip:g.tip,top:tops.map(lockRow),pool:pool.filter(r=>inG(r)&&!tops.includes(r)).map(lockRow),pass:(P.pass||[]).filter(inG).map(lockRow),
       soft:(P.soft||[]).filter(inG).map(sr),lg:(P.lg||[]).filter(inG).map(lockRow),thr:P.thr?P.thr.legs.filter(inG).map(lockRow):[],thr2:P.thr2?P.thr2.legs.filter(inG).map(lockRow):[]};
-    try{ const X=ge2Snap(g); if(X) L.games[gid].ge2=X; }catch(e){}
+    try{ const keep=S._lockOv; S._lockOv=L; S._rp=null; let X=null; try{ X=ge2Snap(g); } finally{ S._lockOv=keep; S._rp=null; } if(X) L.games[gid].ge2=X; }catch(e){}
     if(!L.first) L.first=at; }
   L.posted=P.top.filter(r=>!r.locked&&!due.some(g=>String(g.id)===rowGid(r))).map(lockRow); L.at=at; L.boardAt=(S.board&&S.board.updatedAt)||null; L.locked=due.map(g=>String(g.id));
   return L; }
@@ -5229,8 +5230,28 @@ function ge2(g){ const o=g.odds||{}, sides=[];
   try{ const t=o.total||{}; const T=ge2Total(t.line,t.open,t.over,t.under); if(T) sides.push(...T); }catch(e){}
   const conf=ge2Conf(g,sides); let cross=[]; try{ cross=ge2Cross(g); }catch(e){}
   return {sides,conf,cross}; }
+function ge2Roster(g){ const out={}, imp=p=>{ const pl=played(p).slice(0,15).filter(r=>+r.min>0); if(pl.length<3) return 0; const gs=r=>(+r.pts||0)+0.4*(+r.fgm||0)-0.7*(+r.fga||0)-0.4*((+r.fta||0)-(+r.ftm||0))+0.3*(+r.reb||0)+0.7*(+r.ast||0)+(+r.stl||0)+0.7*(+r.blk||0)-(+r.tov||0); return avg(pl.map(gs))-0.12*avg(pl.map(r=>+r.min)); };
+  for(const sd of ["away","home"]){ const T=g[sd], inj={}; (T.injuries||[]).forEach(i=>{ inj[nmKey(i.name)]=i.status||""; });
+    for(const p of S.players||[]){ if(p.team!==T.abbr) continue; const v=imp(p); if(!(v>=3)) continue; const st=String(p.status||inj[nmKey(p.name)]||""), tn=/^out/i.test(st)?0:/doubt/i.test(st)?0.25:/quest|gtd|day/i.test(st)?0.6:1;
+      out[p.pid]=[tn,Math.round(v*10)/10,sd,p.name]; } }
+  return out; }
+function ge2Watch(L,G,at){ L.watch=L.watch||{}; for(const g of G){ const gid=String(g.id); if(L.watch[gid]||gStarted(g)) continue; const o=g.odds||{}, sp=o.spread&&o.spread.home&&o.spread.home.line;
+  try{ L.watch[gid]={t:at,sp:sp!=null?+sp:null,st:ge2Roster(g)}; }catch(e){} } }
+function ge2News(g,W){ // a key player whose status changed since we first saw this game today, and how much of it the spread has absorbed
+  if(!W||!W.st||W.sp==null) return null; const o=g.odds||{}, sp=o.spread||{}; if(!sp.home||sp.home.line==null) return null; const now=ge2Roster(g), who=[]; let dH=0;
+  for(const pid in W.st){ const [t0,v,sd,nm]=W.st[pid], t1=now[pid]?now[pid][0]:0; if(t1===t0) continue; const d=(t1-t0)*v*CK_LU_K*(sd==="home"?1:-1); dH+=d; who.push(nm+" "+(t1===0?"out":t1<t0?"now "+(t1===0.25?"doubtful":"questionable"):"back")+" ("+(d>0?"+":"")+fx(d)+" "+g.home.abbr+" margin)"); }
+  for(const pid in now){ if(W.st[pid]) continue; const [t1,v,sd,nm]=now[pid]; if(t1>=1) continue; const d=(t1-1)*v*CK_LU_K*(sd==="home"?1:-1); dH+=d; who.push(nm+" "+(t1===0?"out":"in doubt")+" ("+fx(d)+" "+g.home.abbr+" margin)"); }
+  if(!who.length) return {who:[],e:0}; const exp=-dH, mv=(+sp.home.line)-W.sp, toward=Math.sign(exp)===Math.sign(mv)?Math.abs(mv):-Math.abs(mv), absorbed=Math.abs(exp)>0?toward/Math.abs(exp):1;
+  const lean=Math.abs(exp)>=1.5&&absorbed<0.5, side=exp>0?"away":"home"; // home got weaker -> its line should rise -> take the side that benefits
+  return {who,e:Math.round(exp*10)/10,mv:Math.round(mv*10)/10,absorbed:Math.round(absorbed*100)/100,lean,sd:side,ln:+sp.home.line,o:sp[side]&&sp[side].odds!=null?+sp[side].odds:-110,since:W.t}; }
 function ge2Snap(g){ const R=ge2(g); if(!R||!R.sides.length) return null; const r3=v=>v==null?null:Math.round(v*1000)/1000;
-  return {v:1,sides:R.sides.map(x=>({mk:x.mk,sd:x.sd,ln:x.ln!=null?x.ln:null,o:x.odds,p:r3(x.p),f:r3(x.fair),ev:r3(x.ev),lean:!!x.lean,hold:!!x.hold})),conf:R.conf.map(c=>c.lean+" vs "+c.pick)}; }
+  let news=null; try{ const L=lockFor(); news=ge2News(g,L&&L.watch&&L.watch[String(g.id)]); }catch(e){}
+  return {v:1,news,sides:R.sides.map(x=>({mk:x.mk,sd:x.sd,ln:x.ln!=null?x.ln:null,o:x.odds,p:r3(x.p),f:r3(x.fair),ev:r3(x.ev),lean:!!x.lean,hold:!!x.hold})),conf:R.conf.map(c=>c.lean+" vs "+c.pick)}; }
+function ge2Clv(x,cl){ // closing-line value: points (spreads, totals) or no-vig chance points (moneylines) gained vs the close; + = beat it
+  if(!cl) return null; try{
+    if(x.mk==="sp"&&cl.sp!=null&&x.ln!=null) return x.sd==="home"?x.ln-cl.sp:cl.sp-x.ln;
+    if(x.mk==="tot"&&cl.tot!=null&&x.ln!=null) return x.sd==="over"?cl.tot-x.ln:x.ln-cl.tot;
+    if(x.mk==="ml"&&cl.mlH!=null&&cl.mlA!=null&&x.f!=null){ const fh=ge2Fair(cl.mlH,cl.mlA); return Math.round(((x.sd==="home"?fh:1-fh)-x.f)*1000)/10; } }catch(e){} return null; }
 function ge2GradeSide(x,res){ const h=+res.h, a=+res.a; if(isNaN(h)||isNaN(a)) return null; let m;
   if(x.mk==="tot"){ const t=h+a; if(t===x.ln) return "push"; return (x.sd==="over"?t>x.ln:t<x.ln)?"win":"loss"; }
   if(x.mk==="sp"){ m=(h-a)+x.ln; if(m===0) return "push"; return (x.sd==="home"?m>0:m<0)?"win":"loss"; }
@@ -5240,26 +5261,33 @@ function ge2Html(g){ if(recIsPub()) return ""; let R; try{ R=ge2(g); }catch(e){ 
   const evS=v=>v==null?"—":(v>0?"+":v<0?"−":"")+Math.abs(Math.round(v*1000)/10)+"%";
   const st=x=>x.lean?(x.hold?'<span class="ge2-st hold">Held</span>':'<span class="ge2-st lean">Lean</span>'):'<span class="ge2-st no">No call</span>';
   const rows=best.map(x=>'<div class="ge2-r"><span class="ge2-k">'+x.k+'</span><b class="ge2-l">'+esc(x.lab)+' <i>'+esc(am(x.odds))+'</i></b><span class="ptx-g '+(/^A/.test(x.grade)?"ga":/^B/.test(x.grade)?"gb":"gc")+'">'+esc(x.grade||"—")+'</span><span class="ge2-n"><b>'+pct(x.p)+'</b><small>ours</small></span><span class="ge2-n"><b>'+pct(x.fair)+'</b><small>book</small></span><span class="ge2-n"><b class="'+(x.ev>=0.02?"g":x.ev<=-0.02?"b":"")+'">'+evS(x.ev)+'</b><small>EV</small></span>'+st(x)+'<span class="ge2-w">'+esc(x.why)+'</span></div>').join("");
+  let nw=null; try{ const L=lockFor(), G=L&&L.games&&L.games[String(g.id)]; nw=G&&G.ge2&&G.ge2.news?G.ge2.news:ge2News(g,L&&L.watch&&L.watch[String(g.id)]); }catch(e){}
+  const news=nw&&nw.who&&nw.who.length?'<div class="ge2-x'+(nw.lean?' warn':'')+'"><b>'+(nw.lean?'📰 Late-news lean: '+esc(g[nw.sd].abbr)+' '+((nw.sd==="home"?nw.ln:-nw.ln)>0?"+":"")+(nw.sd==="home"?nw.ln:-nw.ln):'📰 News since this morning')+'</b> · '+esc(nw.who.join(", "))+' · worth '+fx(Math.abs(nw.e))+' pts to the spread; the line has moved '+fx(Math.abs(nw.mv))+(nw.mv===0?'':(Math.sign(nw.mv)===Math.sign(nw.e)?' with it':' against it'))+' ('+Math.round(Math.max(0,nw.absorbed)*100)+'% priced in)'+'<div class="psub">Lean when 1.5+ pts of news is less than half priced in. Graded separately; untested.</div></div>':'';
   const conf=R.conf.length?'<div class="ge2-x warn">⚠️ <b>Held:</b> '+R.conf.map(c=>esc(c.lean)+' pulls against Heat Check '+esc(c.pick)).join(" · ")+'</div>':'';
   const cross=R.cross.length?'<div class="ge2-x"><b>Props vs team totals</b> '+R.cross.map(c=>esc(c.tm)+': player points props add to '+fx(c.SL)+' ('+c.n+' players); this team\'s props usually add to '+fx(c.exp)+' on a '+fx(c.ttl)+' team total'+(Math.abs(c.gap)>=3&&c.sameN?' · <b>'+(c.gap>0?'props run '+fx(c.gap)+' high':'props run '+fx(-c.gap)+' low')+'</b>':'')).join(" · ")+'<div class="psub">Info only. Tested on 382 team-games (Oct 31–Dec 19): no edge either way yet.</div></div>':'';
-  return '<section class="gsec ge2 open"><div class="dsec-h"><h3>Engine v2 <span class="ge2-adm">admin</span></h3><span class="psub">Same rules as the props engine: starts at the book\'s no-vig price, our number nudges it, a lean needs EV +2%, 52%+ and a price of -150 or longer</span></div>'+rows+conf+cross+
+  return '<section class="gsec ge2 open"><div class="dsec-h"><h3>Engine v2 <span class="ge2-adm">admin</span></h3><span class="psub">Same rules as the props engine: starts at the book\'s no-vig price, our number nudges it, a lean needs EV +2%, 52%+ and a price of -150 or longer</span></div>'+rows+news+conf+cross+
     '<div class="ge2-x" id="ge2sc">'+ge2ScTxt()+'</div></section>'; }
 function ge2ScTxt(){ const C=S._ge2sc; if(!C) return 'Scorecard: '+(S.db&&S.mode!=="static"?'loading…':'needs the Claude-hosted app (reads the nightly game-lines files)'); if(!C.n) return 'Scorecard: no graded leans yet ('+C.nights+' nights checked)';
-  const rec=o=>o.w+'-'+o.l+(o.p?'-'+o.p:'')+(o.w+o.l?' ('+Math.round(o.w/(o.w+o.l)*100)+'%, '+((o.u||0)>=0?'+':'')+fx(o.u||0,1)+'u)':'');
+  const rec=o=>o.w+'-'+o.l+(o.p?'-'+o.p:'')+(o.w+o.l?' ('+Math.round(o.w/(o.w+o.l)*100)+'%, '+((o.u||0)>=0?'+':'')+fx(o.u||0,1)+'u)':'')+(o.cn?' · beat the close '+o.cb+'/'+o.cn+', avg '+((o.cs/o.cn)>=0?'+':'')+fx(o.cs/o.cn,1):'');
   const NM={sp:"spreads",ml:"moneylines",tot:"totals"}, lk=Object.keys(C.lk||{});
   const a=C.n?'<b>Totals re-graded '+esc(C.from)+(C.lkFrom?' to the night before '+esc(C.lkFrom):'')+':</b> '+rec(C)+' · '+(C.nights-(C.lkN||0))+' nights':'';
   const b=C.lkN?'<b>Locked v2 leans since '+esc(C.lkFrom)+':</b> '+(lk.length?lk.map(k=>NM[k]+' '+rec(C.lk[k])).join(' · '):'no leans yet')+' · '+C.lkN+' night'+(C.lkN>1?'s':'')+(C.held&&(C.held.w+C.held.l+C.held.p)?' · held by the Heat Check guard: '+rec(C.held):''):'<b>Locked v2 leans:</b> start grading the morning after the first night they\'re saved at lock time (all markets).';
-  return [a,b].filter(Boolean).join('<br>'); }
+  const c=C.nw?'<b>Late-news leans:</b> '+rec(C.nw):'';
+  return [a,b,c].filter(Boolean).join('<br>')+'<div class="psub">Closing-line value (CLV): how far the line moved our way after the lean, in points (spreads, totals) or chance points (moneylines). Beating the close over 100+ leans is the earliest reliable sign of a real edge.</div>'; }
 async function ge2Score(){ if(S._ge2scBusy||S._ge2sc||recIsPub()||!S.db||S.mode==="static") return; S._ge2scBusy=1;
   try{ const out={w:0,l:0,p:0,u:0,n:0,nights:0,from:"2026-12-13",lk:{},lkN:0,lkFrom:null,held:{w:0,l:0,p:0}}; const end=new Date(S.date+"T12:00:00Z");
     const tally=(o,res,odds)=>{ if(res==="push") o.p++; else if(res==="win"){ o.w++; o.u=(o.u||0)+dec(odds)-1; } else if(res==="loss"){ o.l++; o.u=(o.u||0)-1; } };
     for(let t=new Date(out.from+"T12:00:00Z");t<end;t.setUTCDate(t.getUTCDate()+1)){ const d=t.toISOString().slice(0,10); let doc=null, lk=null;
       try{ const sn=await S.db.doc("meta/gl-"+d).get(); if(sn&&sn.exists) doc=await hyd(thaw(sn.data())); }catch(e){} if(!doc||!doc.games) continue; out.nights++;
       try{ const sn=await S.db.doc("live/lock-"+d).get(); if(sn&&sn.exists) lk=await hyd(thaw(sn.data())); }catch(e){}
+      let lv=null; try{ const sn=await S.db.doc("live/"+d).get(); if(sn&&sn.exists) lv=await hyd(thaw(sn.data())); }catch(e){}
+      const CL=(lv&&lv.games)||{};
       const LG=lk&&lk.games||{}, hasLk=Object.values(LG).some(x=>x&&x.ge2);
       if(hasLk){ out.lkN++; if(!out.lkFrom) out.lkFrom=d;
         for(const gm of doc.games){ const X=LG[String(gm.id)]&&LG[String(gm.id)].ge2; if(!X||!gm.res) continue;
-          for(const x of X.sides||[]){ if(!x.lean) continue; const res=ge2GradeSide(x,gm.res); if(!res) continue; if(x.hold){ tally(out.held,res,x.o); continue; } const o=out.lk[x.mk]||(out.lk[x.mk]={w:0,l:0,p:0,u:0}); tally(o,res,x.o); } }
+          const cl=CL[String(gm.id)]&&CL[String(gm.id)].close;
+          for(const x of X.sides||[]){ if(!x.lean) continue; const res=ge2GradeSide(x,gm.res); if(!res) continue; if(x.hold){ tally(out.held,res,x.o); continue; } const o=out.lk[x.mk]||(out.lk[x.mk]={w:0,l:0,p:0,u:0}); tally(o,res,x.o); const c=ge2Clv(x,cl); if(c!=null){ o.cn=(o.cn||0)+1; o.cs=(o.cs||0)+c; if(c>0) o.cb=(o.cb||0)+1; } }
+          if(X.news&&X.news.lean){ const nx={mk:"sp",sd:X.news.sd,ln:X.news.ln,o:X.news.o}, res=ge2GradeSide(nx,gm.res); if(res){ out.nw=out.nw||{w:0,l:0,p:0,u:0}; tally(out.nw,res,nx.o); const c=ge2Clv(nx,cl); if(c!=null){ out.nw.cn=(out.nw.cn||0)+1; out.nw.cs=(out.nw.cs||0)+c; if(c>0) out.nw.cb=(out.nw.cb||0)+1; } } } }
         continue; }
       for(const gm of doc.games){ const T=gm.tot, r=gm.res; if(!T||!r||T.line==null) continue; const S2=ge2Total(T.line,T.open,T.o!=null?T.o:-110,T.u!=null?T.u:-110); if(!S2) continue;
         for(const x of S2){ if(!x.lean) continue; const tot=r.h+r.a; out.n++; if(tot===+T.line){ out.p++; continue; } const won=x.side==="over"?tot>T.line:tot<T.line; if(won){ out.w++; out.u+=dec(x.odds)-1; } else { out.l++; out.u-=1; } } } }
@@ -6733,6 +6761,7 @@ function blowAdj(p,x,sp){ if(sp==null) return null; const st=p.style, lr=lgGarRa
   if(st&&st.gp>=5&&st.nG>=3){ rate=Math.max(0.03,Math.min(0.5,(st.garG||0)/st.gp));
     if((st.garG||0)>=2){ const ownLoss=st.q4N/st.nG-st.q4G/st.garG, k=st.garG/(st.garG+3); loss=k*ownLoss+(1-k)*loss; own=true; } }
   const d=-(pB-rate)*loss; return {d:Math.max(-5,Math.min(3,d)), pB, rate, own}; }
+const MIN_CAL=0.3; // Dec 22: projected minutes above 28 are trimmed 30% of the excess (Nov review: 34+ ran +4.1 min high, n 163; Dec 20 night: +2.0, n 32; slope 0.74–0.86)
 function minProj(p){
   if(p._mp&&p._mp.d===S.date) return p._mp.v;
   let v=null; const base=projMin(p);
@@ -6743,6 +6772,7 @@ function minProj(p){
       const fr=Math.min(6,vac.reduce((s,z)=>s+z.f,0)); if(fr>=1){ x+=fr; why.push("+"+fx(fr,0)+" with "+vac.map(z=>z.q.name.split(" ").slice(-1)[0]).join(", ")+" out"); } }
     const g=((S.board&&S.board.games)||[]).find(z=>z.id===p.gameId), sp=g&&g.odds&&g.odds.spread&&g.odds.spread.home&&g.odds.spread.home.line;
     { const rr=returnInfo(p); if(rr&&rr.tgt<x){ x=rr.tgt; why.push("minutes limit: "+(rr.k===0?"first game back":"game "+(rr.k+1)+" back")+" after missing "+rr.miss); } }
+    { const cut=Math.max(0,x-28)*MIN_CAL; if(cut>=0.3){ x-=cut; if(cut>=1) why.push("−"+fx(cut)+" heavy-minute calibration (34+ min projections ran ~2–4 min high)"); } }
     x=Math.min(x,40); let blow=1; { const bo=blowAdj(p,x,sp); if(bo&&Math.abs(bo.d)>=0.5){ blow=(x+bo.d)/x; x+=bo.d; why.push((bo.d>0?"+":"−")+fx(Math.abs(bo.d))+(bo.pB>bo.rate?(bo.d<0?" blowout risk":" extra garbage-time minutes"):" close game expected")+" ("+Math.abs(sp)+"-pt spread"+(bo.own?", based on his minutes in past blowouts":"")+")"); } }
     if(isB2B(p.team)&&x>=26){ x-=1; why.push("−1 back-to-back"); }
     const rec=curGames(p).slice(0,10).filter(z=>z.min>0).map(z=>z.min), sd=rec.length>=4?Math.sqrt(avg(rec.map(m=>(m-avg(rec))**2))):4;
