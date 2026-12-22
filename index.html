@@ -5188,6 +5188,64 @@ function gameSwitch(cur){ // sticky strip of every game tonight for one-tap swit
     const sub=st==="live"?'<span class="gsw-s live"><span class="lvdot"></span>'+esc(L.away.score)+'–'+esc(L.home.score)+'</span>':st==="final"?'<span class="gsw-s">F '+esc(L.away.score)+'–'+esc(L.home.score)+'</span>':'<span class="gsw-s">'+esc(fmtTip(x.tip).replace(" ET",""))+'</span>';
     return '<button class="gsw-g" data-gsw="'+esc(x.id)+'" aria-current="'+(!!cur&&x.id===cur.id)+'"><span class="gsw-t">'+esc(x.away.abbr)+' @ '+esc(x.home.abbr)+'</span>'+sub+'</button>'; }).join("")+'</nav>'; }
 
+// ===== Games engine v2 (admin only): the props engine's rules applied to game lines =====
+// Starts from the book's no-vig price. Our number may move it only a little (k from the Oct 31-Dec 19 backtest, 306 games:
+// spread slope 0.16 ± 0.20, total -0.17 ± 0.21, so totals get none). Line moves count through one shared rule, shrunk toward 50%.
+// A side is a lean only when EV clears +2% and the chance clears 52%, the same gate style as props. Never shown to the public.
+const GE2={kSp:0.15,kTot:0,sdM:13.7,sdT:17.6,moveMin:2,mvW:87,mvL:66,mvPrior:150,guard:0.06,minEv:0.02,minP:0.52};
+function ge2Bump(){ return (GE2.mvW+GE2.mvPrior/2)/(GE2.mvW+GE2.mvL+GE2.mvPrior)-0.5; }
+function ge2Fair(a,b){ const pa=impl(a), pb=impl(b); return pa&&pb?pa/(pa+pb):null; }
+function ge2Clip(p,f){ return Math.max(f-GE2.guard,Math.min(f+GE2.guard,p)); }
+function ge2Side(o){ o.ev=o.p!=null&&o.odds!=null?o.p*dec(o.odds)-1:null; o.grade=gradeOf(o.p); o.lean=o.ev!=null&&o.ev>=GE2.minEv&&o.p>=GE2.minP&&o.odds>=ENG.hcJuice; return o; }
+function ge2Total(line,open,ov,un){ const f=ge2Fair(ov,un); if(f==null||line==null) return null; const mv=open!=null?(+line)-(+open):0, b=Math.abs(mv)>=GE2.moveMin?Math.sign(mv)*ge2Bump():0, po=ge2Clip(f+b,f);
+  const why=open==null?"No opening line":mv===0?"Hasn't moved since it opened":"Opened "+open+", now "+line+(Math.abs(mv)>=GE2.moveMin?" ("+(mv>0?"up ":"down ")+Math.abs(mv)+", siding with the move adds "+Math.round(ge2Bump()*1000)/10+" pts)":" (under the 2-pt move rule)");
+  return [ge2Side({k:"Total",lab:"Over "+line,side:"over",odds:+ov,fair:f,p:po,why}),ge2Side({k:"Total",lab:"Under "+line,side:"under",odds:+un,fair:1-f,p:1-po,why})]; }
+function ge2TeamShare(tm,before){ // how much of this team's scoring its posted player points props usually cover, from the logs
+  const by={}; for(const p of S.players||[]){ for(const r of (p.log||[])){ if(r.tm!==tm||!(r.d<before)||r.st==="post"||r.season&&r.season!==((S.players[0]||{}).season||r.season)) continue; const k=r.d; by[k]=by[k]||{ln:0,n:0,pts:0}; by[k].pts+=+r.pts||0; if(r.ln&&r.ln.pts!=null){ by[k].ln+=+r.ln.pts; by[k].n++; } } }
+  const ds=Object.keys(by).filter(d=>by[d].n>=4&&by[d].pts>60).sort().slice(-8); if(ds.length<4) return null;
+  return {sh:avg(ds.map(d=>by[d].ln/by[d].pts)),n:avg(ds.map(d=>by[d].n))}; }
+function ge2Cross(g){ const out=[], o=g.odds||{}, it=impliedTotals(g), ttp=(g.teamProps||{})["Team Total Points"]||{};
+  for(const sd of ["away","home"]){ const tm=g[sd].abbr; const pl=(S.players||[]).filter(p=>p.team===tm&&String(p.gameId)===String(g.id)&&!/^out/i.test(p.status||"")&&p.props&&p.props.pts&&p.props.pts.line!=null);
+    if(pl.length<4) continue; const SL=pl.reduce((a,p)=>a+(+p.props.pts.line),0), x=ttp[tm], ttl=x&&x.length?avg(x.map(r=>+r[0])):(it?it[sd]:null); if(ttl==null) continue;
+    const H=ge2TeamShare(tm,S.date); if(!H) continue; const exp=H.sh*ttl, gap=SL-exp, sameN=Math.abs(pl.length-H.n)<1.5;
+    out.push({tm,SL,ttl,exp,gap,n:pl.length,sameN}); }
+  return out; }
+function ge2Conf(g,sides){ // Heat Check picks in this game that pull the other way from a game lean
+  let pool=[]; try{ const T=topThree(); pool=(T.pool||[]).filter(r=>String(r.p.gameId)===String(g.id)); }catch(e){}
+  const score=["pts","pra","pr","pa","fg3m"], out=[];
+  for(const s0 of sides.filter(x=>x.lean&&x.k==="Total")) for(const r of pool){ if(score.indexOf(r.m)<0) continue; if((s0.side==="under"&&r.side==="over")||(s0.side==="over"&&r.side==="under")){ s0.hold=true; out.push({lean:s0.lab,pick:r.p.name+" "+r.side+" "+r.line+" "+((MKTS[r.m]||{}).short||r.m)}); } }
+  for(const s0 of sides.filter(x=>x.lean&&(x.k==="Spread"||x.k==="Moneyline"))) for(const r of pool){ if(score.indexOf(r.m)<0||r.side!=="over") continue; const mine=s0.tm===r.p.team; if(!mine&&s0.big){ s0.hold=true; out.push({lean:s0.lab,pick:r.p.name+" over "+r.line+" "+((MKTS[r.m]||{}).short||r.m)+" on the team we lean against"}); } }
+  return out; }
+function ge2(g){ const o=g.odds||{}, sides=[];
+  try{ const sp=o.spread||{}; if(sp.home&&sp.away&&sp.home.line!=null&&sp.home.odds!=null&&sp.away.odds!=null){ const fH=ge2Fair(sp.home.odds,sp.away.odds), mk=-(+sp.home.line);
+      let mm=null; try{ const x=ckOne(g.home.abbr+" "+((+sp.home.line>0?"+":"")+sp.home.line),g); if(x&&x.marg!=null) mm=x.marg; }catch(e){}
+      const adj=mm!=null?GE2.kSp*(mm-mk):0, dp=nCdf(adj/GE2.sdM)-0.5, pH=ge2Clip(fH+dp,fH), why=mm!=null?"Market "+g.home.abbr+" "+(mk>=0?"by "+fx(mk):"+"+fx(-mk))+" · our number "+(mm>=0?g.home.abbr+" by "+fx(mm):g.away.abbr+" by "+fx(-mm))+" · counts "+Math.round(GE2.kSp*100)+"% of the gap":"No number of ours";
+      sides.push(ge2Side({k:"Spread",lab:g.home.abbr+" "+((+sp.home.line>0?"+":"")+sp.home.line),tm:g.home.abbr,odds:+sp.home.odds,fair:fH,p:pH,why,big:Math.abs(+sp.home.line)>=7}));
+      sides.push(ge2Side({k:"Spread",lab:g.away.abbr+" "+((+sp.away.line>0?"+":"")+sp.away.line),tm:g.away.abbr,odds:+sp.away.odds,fair:1-fH,p:1-pH,why,big:Math.abs(+sp.away.line)>=7}));
+      const ml=o.ml||{}; if(ml.home!=null&&ml.away!=null){ const fm=ge2Fair(ml.home,ml.away), pm=ge2Clip(fm+dp,fm);
+        sides.push(ge2Side({k:"Moneyline",lab:g.home.abbr+" ML",tm:g.home.abbr,odds:+ml.home,fair:fm,p:pm,why}));
+        sides.push(ge2Side({k:"Moneyline",lab:g.away.abbr+" ML",tm:g.away.abbr,odds:+ml.away,fair:1-fm,p:1-pm,why})); } } }catch(e){}
+  try{ const t=o.total||{}; const T=ge2Total(t.line,t.open,t.over,t.under); if(T) sides.push(...T); }catch(e){}
+  const conf=ge2Conf(g,sides); let cross=[]; try{ cross=ge2Cross(g); }catch(e){}
+  return {sides,conf,cross}; }
+function ge2Html(g){ if(recIsPub()) return ""; let R; try{ R=ge2(g); }catch(e){ return ""; } if(!R.sides.length) return "";
+  const best=["Spread","Moneyline","Total"].map(k=>R.sides.filter(x=>x.k===k).sort((a,b)=>((b.ev!=null?b.ev:-9)-(a.ev!=null?a.ev:-9)))[0]).filter(Boolean);
+  const evS=v=>v==null?"—":(v>0?"+":v<0?"−":"")+Math.abs(Math.round(v*1000)/10)+"%";
+  const st=x=>x.lean?(x.hold?'<span class="ge2-st hold">Held</span>':'<span class="ge2-st lean">Lean</span>'):'<span class="ge2-st no">No call</span>';
+  const rows=best.map(x=>'<div class="ge2-r"><span class="ge2-k">'+x.k+'</span><b class="ge2-l">'+esc(x.lab)+' <i>'+esc(am(x.odds))+'</i></b><span class="ptx-g '+(/^A/.test(x.grade)?"ga":/^B/.test(x.grade)?"gb":"gc")+'">'+esc(x.grade||"—")+'</span><span class="ge2-n"><b>'+pct(x.p)+'</b><small>ours</small></span><span class="ge2-n"><b>'+pct(x.fair)+'</b><small>book</small></span><span class="ge2-n"><b class="'+(x.ev>=0.02?"g":x.ev<=-0.02?"b":"")+'">'+evS(x.ev)+'</b><small>EV</small></span>'+st(x)+'<span class="ge2-w">'+esc(x.why)+'</span></div>').join("");
+  const conf=R.conf.length?'<div class="ge2-x warn">⚠️ <b>Held:</b> '+R.conf.map(c=>esc(c.lean)+' pulls against Heat Check '+esc(c.pick)).join(" · ")+'</div>':'';
+  const cross=R.cross.length?'<div class="ge2-x"><b>Props vs team totals</b> '+R.cross.map(c=>esc(c.tm)+': player points props add to '+fx(c.SL)+' ('+c.n+' players); this team\'s props usually add to '+fx(c.exp)+' on a '+fx(c.ttl)+' team total'+(Math.abs(c.gap)>=3&&c.sameN?' · <b>'+(c.gap>0?'props run '+fx(c.gap)+' high':'props run '+fx(-c.gap)+' low')+'</b>':'')).join(" · ")+'<div class="psub">Info only. Tested on 382 team-games (Oct 31–Dec 19): no edge either way yet.</div></div>':'';
+  return '<section class="gsec ge2 open"><div class="dsec-h"><h3>Engine v2 <span class="ge2-adm">admin</span></h3><span class="psub">Same rules as the props engine: starts at the book\'s no-vig price, our number nudges it, a lean needs EV +2%, 52%+ and a price of -150 or longer</span></div>'+rows+conf+cross+
+    '<div class="ge2-x" id="ge2sc">'+ge2ScTxt()+'</div></section>'; }
+function ge2ScTxt(){ const C=S._ge2sc; if(!C) return 'Scorecard: '+(S.db&&S.mode!=="static"?'loading…':'needs the Claude-hosted app (reads the nightly game-lines files)'); if(!C.n) return 'Scorecard: no graded leans yet ('+C.nights+' nights checked)';
+  return '<b>Scorecard since '+esc(C.from)+':</b> v2 total leans '+C.w+'-'+C.l+(C.p?'-'+C.p:'')+' ('+Math.round(C.w/Math.max(1,C.w+C.l)*100)+'%) · '+(C.u>=0?'+':'')+fx(C.u,1)+'u at the posted price · '+C.nights+' nights. Spread and moneyline leans need our nightly number, so they start grading from tonight\'s saved leans.'; }
+async function ge2Score(){ if(S._ge2scBusy||S._ge2sc||recIsPub()||!S.db||S.mode==="static") return; S._ge2scBusy=1;
+  try{ const out={w:0,l:0,p:0,u:0,n:0,nights:0,from:"2026-12-13"}; const end=new Date(S.date+"T12:00:00Z");
+    for(let t=new Date(out.from+"T12:00:00Z");t<end;t.setUTCDate(t.getUTCDate()+1)){ const d=t.toISOString().slice(0,10); let doc=null;
+      try{ const sn=await S.db.doc("meta/gl-"+d).get(); if(sn&&sn.exists) doc=await hyd(thaw(sn.data())); }catch(e){} if(!doc||!doc.games) continue; out.nights++;
+      for(const gm of doc.games){ const T=gm.tot, r=gm.res; if(!T||!r||T.line==null) continue; const S2=ge2Total(T.line,T.open,T.o!=null?T.o:-110,T.u!=null?T.u:-110); if(!S2) continue;
+        for(const x of S2){ if(!x.lean) continue; const tot=r.h+r.a; out.n++; if(tot===+T.line){ out.p++; continue; } const won=x.side==="over"?tot>T.line:tot<T.line; if(won){ out.w++; out.u+=dec(x.odds)-1; } else { out.l++; out.u-=1; } } } }
+    S._ge2sc=out; const el=document.getElementById("ge2sc"); if(el) el.innerHTML=ge2ScTxt(); }catch(e){} finally{ S._ge2scBusy=0; } }
 function gameReadHtml(g){ // market-anchored read: the posted line is the baseline; our number only leans when it disagrees by 3+ pts
   const o=g.odds||{}, sg=v=>(+v>0?"+":"")+v, f1=v=>(Math.round(v*2)/2).toFixed(1).replace(/\.0$/,"");
   const sp=["away","home"].map(sd=>o.spread&&o.spread[sd]&&o.spread[sd].line!=null?Object.assign(ckOne(g[sd].abbr+" "+sg(o.spread[sd].line),g),{sd,lab:g[sd].abbr+" "+sg(o.spread[sd].line)}):null).filter(Boolean);
@@ -5219,7 +5277,7 @@ function gameReadHtml(g){ // market-anchored read: the posted line is the baseli
     rows.map(r=>'<div class="gr-r"><span class="gr-k">'+r.k+'</span><b>'+esc(r.head)+'</b><span class="gr-v '+r.cls+'">'+r.tag+'</span><span class="gr-n">'+esc(r.n)+'</span></div>').join("")+luTxt+
     (ctx.length?'<div class="psub" style="margin-top:6px">'+esc(ctx.join(" · "))+'</div>':'')+
     ''+(recIsPub()?'<div class="psub" style="margin-top:8px">Every lean is a second opinion, not a pick.</div>':'<div class="gr-test"><b>How reliable is this?</b> Tested on 285 games (Oct 31–Dec 13). <b class="gr-tb">Totals</b> Siding with a 2+ pt line move went 87-66 (57%) through Dec 19. It held up through mid-December; the newest week went 3-5 on just 8 games. Our strongest signal, but not yet proven. <b class="gr-tb">1st half · 1st quarter · team totals</b> Tested on 75 games and found no reliable signal yet, so no calls. Team totals track the spread and total closely. <b class="gr-tb">Spreads</b> The posted line was closer to the final margin than our number (10.8 vs 11.3 pts off per game). Leans of 3+ pts went 86-77 (53%), barely above break-even, so spreads and moneylines are info only. <b class="gr-tb">Early in the day</b> Our number predicts which way the line moves (58% of the time when 2+ pts off the opener), so a lean is worth more before the line moves. Treat every lean as a second opinion, not a pick.</div>')+''+
-    '<div class="psub" style="margin-top:6px">Paste any side into the <button class="linkbtn" data-tool="check">Pick Checker</button> to test your own number.</div></section>'; }
+    '<div class="psub" style="margin-top:6px">Paste any side into the <button class="linkbtn" data-tool="check">Pick Checker</button> to test your own number.</div></section>'+(function(){ if(recIsPub()) return ""; setTimeout(()=>{ try{ ge2Score(); }catch(e){} },50); return ge2Html(g); })(); }
 function gameDetail(g){
   const o=g.odds||{}, ml=o.ml||{}, sp=o.spread||{}, tt=o.total||{}, nv=fairSplit(g), it=impliedTotals(g), W=S.gWin||10;
   const TS=tSzn(), la=teamSzn(g.away.log,TS), lh=teamSzn(g.home.log,TS);
@@ -9478,7 +9536,7 @@ function cghSplit(el){
   const b=el&&el.querySelector(".cgh-b"); if(!b) return; const H=(el.querySelector(".cgh-tabs [aria-selected=\"true\"]")||{}).dataset; const tab=H&&H.cghub||"x";
   [...b.querySelectorAll(":scope>#g-ttr")].forEach(x=>x.remove());
   const kids=[...b.children]; const title=c=>{ const h=c.querySelector("h3,.ce-kick span"); return h?h.textContent.replace(/[^\w&' ]+/g," ").trim():""; };
-  const NAME=[[/^lines/i,"Prices"],[/our read/i,"Our read"],[/team props/i,"Prices"],[/team totals/i,"Team totals"],[/what to know/i,"Our read"],[/exploitable/i,"Edges"],[/positional/i,"Edges"],[/hot zones/i,"Shooting & style"],[/play styles/i,"Shooting & style"],[/team stats/i,"Team stats"],[/four factors/i,"Team stats"],[/shot profile/i,"Shooting & style"],[/^lineups/i,"Lineups"],[/depth/i,"Depth"]];
+  const NAME=[[/^lines/i,"Prices"],[/our read/i,"Our read"],[/engine v2/i,"Our read"],[/team props/i,"Prices"],[/team totals/i,"Team totals"],[/what to know/i,"Our read"],[/exploitable/i,"Edges"],[/positional/i,"Edges"],[/hot zones/i,"Shooting & style"],[/play styles/i,"Shooting & style"],[/team stats/i,"Team stats"],[/four factors/i,"Team stats"],[/shot profile/i,"Shooting & style"],[/^lineups/i,"Lineups"],[/depth/i,"Depth"]];
   const nm=t=>{ for(const [r,n] of NAME) if(r.test(t)) return n; return t.split(" ").slice(0,2).join(" "); };
   const groups=[]; let lead=[];
   kids.forEach(c=>{ const t=(c.tagName==="SECTION"||c.classList.contains("gsec"))?title(c):""; if(t){ groups.push({n:nm(t),els:[...lead,c]}); lead=[]; } else if(!groups.length&&c.getBoundingClientRect().height<130&&!lead.length&&!c.classList.contains("seg")) { c.classList.add("cgh-keep"); } else if(!groups.length&&!c.classList.contains("seg")&&!c.classList.contains("note")){ groups.push({n:tab==="out"?"Report":"Overview",els:[c]}); } else if(groups.length&&c.classList.contains("note")){ groups[groups.length-1].els.push(c); } else lead.push(c); });
@@ -11436,6 +11494,22 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+/* games engine v2 (admin) */
+.ge2{border:1px dashed rgba(255,192,97,.35);border-radius:14px;padding:12px 12px 8px;margin-top:12px}
+.ge2-adm{font:700 9.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#1a1004;background:#ffc061;border-radius:4px;padding:2px 6px;margin-left:6px;vertical-align:middle}
+.ge2-r{display:grid;grid-template-columns:78px minmax(0,1fr) 40px 52px 52px 58px 70px;grid-template-areas:"k l g p f e s" "w w w w w w w";gap:2px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ge2-k{grid-area:k;font:700 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ge2-l{grid-area:l;font:700 14px var(--body)}.ge2-l i{font:500 12px var(--mono);font-style:normal;color:var(--muted);margin-left:4px}
+.ge2-r .ptx-g{grid-area:g}
+.ge2-n{display:grid;justify-items:center;font:600 13px var(--mono)}.ge2-n small{font:500 9.5px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ge2-n .g{color:var(--good)}.ge2-n .b{color:var(--bad)}
+.ge2-p{grid-area:p}.ge2-f{grid-area:f}.ge2-e{grid-area:e}
+.ge2-st{grid-area:s;justify-self:end;font:700 11px var(--body);padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.ge2-st.lean{background:var(--good);border-color:var(--good);color:#06140d}.ge2-st.hold{border-color:var(--warn);color:var(--warn)}
+.ge2-w{grid-area:w;font-size:12px;color:var(--muted)}
+.ge2-x{font-size:12.5px;padding:8px 0 4px;color:var(--ink);line-height:1.45}.ge2-x.warn{color:var(--warn)}
+.ge2 .ptx-g{display:inline-grid;place-items:center;min-width:32px;height:24px;padding:0 5px;border-radius:4px;font:400 16px/1 var(--display)}
+@media (max-width:560px){.ge2-r{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"k k s s" "l l l g" "p f e e" "w w w w"}}
 /* Props: sortable research table */
 .ptx-wrap{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);min-width:0}
 .ptx-head{display:grid!important;gap:8px;grid-template-columns:minmax(0,1fr);min-width:0}.ptx-head>*{min-width:0;max-width:100%}
