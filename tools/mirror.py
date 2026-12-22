@@ -121,6 +121,8 @@ def build(docs, assets, repo, date):
     if lock:
         v = hyd(lock, assets)
         if v.get("date") == date:
+            # games engine v2 reads are admin-only: keep them out of the public copy
+            v = dict(v); v["games"] = {k: {kk: vv for kk, vv in (g or {}).items() if kk != "ge2"} for k, g in (v.get("games") or {}).items()}
             write_if_changed(os.path.join(out, "lock.json"), v, changed)
     if live:
         v = hyd(live, assets)

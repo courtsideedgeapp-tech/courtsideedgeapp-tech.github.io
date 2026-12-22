@@ -2949,6 +2949,7 @@ function rollUpdate(){ // called by the snapshot job: lock every game tipping so
   for(const g of due){ const gid=String(g.id), inG=r=>rowGid(r)===gid&&!r.locked, tops=P.top.filter(inG);
     L.games[gid]={at,tip:g.tip,top:tops.map(lockRow),pool:pool.filter(r=>inG(r)&&!tops.includes(r)).map(lockRow),pass:(P.pass||[]).filter(inG).map(lockRow),
       soft:(P.soft||[]).filter(inG).map(sr),lg:(P.lg||[]).filter(inG).map(lockRow),thr:P.thr?P.thr.legs.filter(inG).map(lockRow):[],thr2:P.thr2?P.thr2.legs.filter(inG).map(lockRow):[]};
+    try{ const X=ge2Snap(g); if(X) L.games[gid].ge2=X; }catch(e){}
     if(!L.first) L.first=at; }
   L.posted=P.top.filter(r=>!r.locked&&!due.some(g=>String(g.id)===rowGid(r))).map(lockRow); L.at=at; L.boardAt=(S.board&&S.board.updatedAt)||null; L.locked=due.map(g=>String(g.id));
   return L; }
@@ -5199,7 +5200,7 @@ function ge2Clip(p,f){ return Math.max(f-GE2.guard,Math.min(f+GE2.guard,p)); }
 function ge2Side(o){ o.ev=o.p!=null&&o.odds!=null?o.p*dec(o.odds)-1:null; o.grade=gradeOf(o.p); o.lean=o.ev!=null&&o.ev>=GE2.minEv&&o.p>=GE2.minP&&o.odds>=ENG.hcJuice; return o; }
 function ge2Total(line,open,ov,un){ const f=ge2Fair(ov,un); if(f==null||line==null) return null; const mv=open!=null?(+line)-(+open):0, b=Math.abs(mv)>=GE2.moveMin?Math.sign(mv)*ge2Bump():0, po=ge2Clip(f+b,f);
   const why=open==null?"No opening line":mv===0?"Hasn't moved since it opened":"Opened "+open+", now "+line+(Math.abs(mv)>=GE2.moveMin?" ("+(mv>0?"up ":"down ")+Math.abs(mv)+", siding with the move adds "+Math.round(ge2Bump()*1000)/10+" pts)":" (under the 2-pt move rule)");
-  return [ge2Side({k:"Total",lab:"Over "+line,side:"over",odds:+ov,fair:f,p:po,why}),ge2Side({k:"Total",lab:"Under "+line,side:"under",odds:+un,fair:1-f,p:1-po,why})]; }
+  return [ge2Side({k:"Total",mk:"tot",sd:"over",ln:+line,lab:"Over "+line,side:"over",odds:+ov,fair:f,p:po,why}),ge2Side({k:"Total",mk:"tot",sd:"under",ln:+line,lab:"Under "+line,side:"under",odds:+un,fair:1-f,p:1-po,why})]; }
 function ge2TeamShare(tm,before){ // how much of this team's scoring its posted player points props usually cover, from the logs
   const by={}; for(const p of S.players||[]){ for(const r of (p.log||[])){ if(r.tm!==tm||!(r.d<before)||r.st==="post"||r.season&&r.season!==((S.players[0]||{}).season||r.season)) continue; const k=r.d; by[k]=by[k]||{ln:0,n:0,pts:0}; by[k].pts+=+r.pts||0; if(r.ln&&r.ln.pts!=null){ by[k].ln+=+r.ln.pts; by[k].n++; } } }
   const ds=Object.keys(by).filter(d=>by[d].n>=4&&by[d].pts>60).sort().slice(-8); if(ds.length<4) return null;
@@ -5220,14 +5221,20 @@ function ge2(g){ const o=g.odds||{}, sides=[];
   try{ const sp=o.spread||{}; if(sp.home&&sp.away&&sp.home.line!=null&&sp.home.odds!=null&&sp.away.odds!=null){ const fH=ge2Fair(sp.home.odds,sp.away.odds), mk=-(+sp.home.line);
       let mm=null; try{ const x=ckOne(g.home.abbr+" "+((+sp.home.line>0?"+":"")+sp.home.line),g); if(x&&x.marg!=null) mm=x.marg; }catch(e){}
       const adj=mm!=null?GE2.kSp*(mm-mk):0, dp=nCdf(adj/GE2.sdM)-0.5, pH=ge2Clip(fH+dp,fH), why=mm!=null?"Market "+g.home.abbr+" "+(mk>=0?"by "+fx(mk):"+"+fx(-mk))+" · our number "+(mm>=0?g.home.abbr+" by "+fx(mm):g.away.abbr+" by "+fx(-mm))+" · counts "+Math.round(GE2.kSp*100)+"% of the gap":"No number of ours";
-      sides.push(ge2Side({k:"Spread",lab:g.home.abbr+" "+((+sp.home.line>0?"+":"")+sp.home.line),tm:g.home.abbr,odds:+sp.home.odds,fair:fH,p:pH,why,big:Math.abs(+sp.home.line)>=7}));
-      sides.push(ge2Side({k:"Spread",lab:g.away.abbr+" "+((+sp.away.line>0?"+":"")+sp.away.line),tm:g.away.abbr,odds:+sp.away.odds,fair:1-fH,p:1-pH,why,big:Math.abs(+sp.away.line)>=7}));
+      sides.push(ge2Side({k:"Spread",mk:"sp",sd:"home",ln:+sp.home.line,lab:g.home.abbr+" "+((+sp.home.line>0?"+":"")+sp.home.line),tm:g.home.abbr,odds:+sp.home.odds,fair:fH,p:pH,why,big:Math.abs(+sp.home.line)>=7}));
+      sides.push(ge2Side({k:"Spread",mk:"sp",sd:"away",ln:+sp.home.line,lab:g.away.abbr+" "+((+sp.away.line>0?"+":"")+sp.away.line),tm:g.away.abbr,odds:+sp.away.odds,fair:1-fH,p:1-pH,why,big:Math.abs(+sp.away.line)>=7}));
       const ml=o.ml||{}; if(ml.home!=null&&ml.away!=null){ const fm=ge2Fair(ml.home,ml.away), pm=ge2Clip(fm+dp,fm);
-        sides.push(ge2Side({k:"Moneyline",lab:g.home.abbr+" ML",tm:g.home.abbr,odds:+ml.home,fair:fm,p:pm,why}));
-        sides.push(ge2Side({k:"Moneyline",lab:g.away.abbr+" ML",tm:g.away.abbr,odds:+ml.away,fair:1-fm,p:1-pm,why})); } } }catch(e){}
+        sides.push(ge2Side({k:"Moneyline",mk:"ml",sd:"home",lab:g.home.abbr+" ML",tm:g.home.abbr,odds:+ml.home,fair:fm,p:pm,why}));
+        sides.push(ge2Side({k:"Moneyline",mk:"ml",sd:"away",lab:g.away.abbr+" ML",tm:g.away.abbr,odds:+ml.away,fair:1-fm,p:1-pm,why})); } } }catch(e){}
   try{ const t=o.total||{}; const T=ge2Total(t.line,t.open,t.over,t.under); if(T) sides.push(...T); }catch(e){}
   const conf=ge2Conf(g,sides); let cross=[]; try{ cross=ge2Cross(g); }catch(e){}
   return {sides,conf,cross}; }
+function ge2Snap(g){ const R=ge2(g); if(!R||!R.sides.length) return null; const r3=v=>v==null?null:Math.round(v*1000)/1000;
+  return {v:1,sides:R.sides.map(x=>({mk:x.mk,sd:x.sd,ln:x.ln!=null?x.ln:null,o:x.odds,p:r3(x.p),f:r3(x.fair),ev:r3(x.ev),lean:!!x.lean,hold:!!x.hold})),conf:R.conf.map(c=>c.lean+" vs "+c.pick)}; }
+function ge2GradeSide(x,res){ const h=+res.h, a=+res.a; if(isNaN(h)||isNaN(a)) return null; let m;
+  if(x.mk==="tot"){ const t=h+a; if(t===x.ln) return "push"; return (x.sd==="over"?t>x.ln:t<x.ln)?"win":"loss"; }
+  if(x.mk==="sp"){ m=(h-a)+x.ln; if(m===0) return "push"; return (x.sd==="home"?m>0:m<0)?"win":"loss"; }
+  if(x.mk==="ml"){ if(h===a) return null; return (x.sd==="home"?h>a:a>h)?"win":"loss"; } return null; }
 function ge2Html(g){ if(recIsPub()) return ""; let R; try{ R=ge2(g); }catch(e){ return ""; } if(!R.sides.length) return "";
   const best=["Spread","Moneyline","Total"].map(k=>R.sides.filter(x=>x.k===k).sort((a,b)=>((b.ev!=null?b.ev:-9)-(a.ev!=null?a.ev:-9)))[0]).filter(Boolean);
   const evS=v=>v==null?"—":(v>0?"+":v<0?"−":"")+Math.abs(Math.round(v*1000)/10)+"%";
@@ -5238,11 +5245,22 @@ function ge2Html(g){ if(recIsPub()) return ""; let R; try{ R=ge2(g); }catch(e){ 
   return '<section class="gsec ge2 open"><div class="dsec-h"><h3>Engine v2 <span class="ge2-adm">admin</span></h3><span class="psub">Same rules as the props engine: starts at the book\'s no-vig price, our number nudges it, a lean needs EV +2%, 52%+ and a price of -150 or longer</span></div>'+rows+conf+cross+
     '<div class="ge2-x" id="ge2sc">'+ge2ScTxt()+'</div></section>'; }
 function ge2ScTxt(){ const C=S._ge2sc; if(!C) return 'Scorecard: '+(S.db&&S.mode!=="static"?'loading…':'needs the Claude-hosted app (reads the nightly game-lines files)'); if(!C.n) return 'Scorecard: no graded leans yet ('+C.nights+' nights checked)';
-  return '<b>Scorecard since '+esc(C.from)+':</b> v2 total leans '+C.w+'-'+C.l+(C.p?'-'+C.p:'')+' ('+Math.round(C.w/Math.max(1,C.w+C.l)*100)+'%) · '+(C.u>=0?'+':'')+fx(C.u,1)+'u at the posted price · '+C.nights+' nights. Spread and moneyline leans need our nightly number, so they start grading from tonight\'s saved leans.'; }
+  const rec=o=>o.w+'-'+o.l+(o.p?'-'+o.p:'')+(o.w+o.l?' ('+Math.round(o.w/(o.w+o.l)*100)+'%, '+((o.u||0)>=0?'+':'')+fx(o.u||0,1)+'u)':'');
+  const NM={sp:"spreads",ml:"moneylines",tot:"totals"}, lk=Object.keys(C.lk||{});
+  const a=C.n?'<b>Totals re-graded '+esc(C.from)+(C.lkFrom?' to the night before '+esc(C.lkFrom):'')+':</b> '+rec(C)+' · '+(C.nights-(C.lkN||0))+' nights':'';
+  const b=C.lkN?'<b>Locked v2 leans since '+esc(C.lkFrom)+':</b> '+(lk.length?lk.map(k=>NM[k]+' '+rec(C.lk[k])).join(' · '):'no leans yet')+' · '+C.lkN+' night'+(C.lkN>1?'s':'')+(C.held&&(C.held.w+C.held.l+C.held.p)?' · held by the Heat Check guard: '+rec(C.held):''):'<b>Locked v2 leans:</b> start grading the morning after the first night they\'re saved at lock time (all markets).';
+  return [a,b].filter(Boolean).join('<br>'); }
 async function ge2Score(){ if(S._ge2scBusy||S._ge2sc||recIsPub()||!S.db||S.mode==="static") return; S._ge2scBusy=1;
-  try{ const out={w:0,l:0,p:0,u:0,n:0,nights:0,from:"2026-12-13"}; const end=new Date(S.date+"T12:00:00Z");
-    for(let t=new Date(out.from+"T12:00:00Z");t<end;t.setUTCDate(t.getUTCDate()+1)){ const d=t.toISOString().slice(0,10); let doc=null;
+  try{ const out={w:0,l:0,p:0,u:0,n:0,nights:0,from:"2026-12-13",lk:{},lkN:0,lkFrom:null,held:{w:0,l:0,p:0}}; const end=new Date(S.date+"T12:00:00Z");
+    const tally=(o,res,odds)=>{ if(res==="push") o.p++; else if(res==="win"){ o.w++; o.u=(o.u||0)+dec(odds)-1; } else if(res==="loss"){ o.l++; o.u=(o.u||0)-1; } };
+    for(let t=new Date(out.from+"T12:00:00Z");t<end;t.setUTCDate(t.getUTCDate()+1)){ const d=t.toISOString().slice(0,10); let doc=null, lk=null;
       try{ const sn=await S.db.doc("meta/gl-"+d).get(); if(sn&&sn.exists) doc=await hyd(thaw(sn.data())); }catch(e){} if(!doc||!doc.games) continue; out.nights++;
+      try{ const sn=await S.db.doc("live/lock-"+d).get(); if(sn&&sn.exists) lk=await hyd(thaw(sn.data())); }catch(e){}
+      const LG=lk&&lk.games||{}, hasLk=Object.values(LG).some(x=>x&&x.ge2);
+      if(hasLk){ out.lkN++; if(!out.lkFrom) out.lkFrom=d;
+        for(const gm of doc.games){ const X=LG[String(gm.id)]&&LG[String(gm.id)].ge2; if(!X||!gm.res) continue;
+          for(const x of X.sides||[]){ if(!x.lean) continue; const res=ge2GradeSide(x,gm.res); if(!res) continue; if(x.hold){ tally(out.held,res,x.o); continue; } const o=out.lk[x.mk]||(out.lk[x.mk]={w:0,l:0,p:0,u:0}); tally(o,res,x.o); } }
+        continue; }
       for(const gm of doc.games){ const T=gm.tot, r=gm.res; if(!T||!r||T.line==null) continue; const S2=ge2Total(T.line,T.open,T.o!=null?T.o:-110,T.u!=null?T.u:-110); if(!S2) continue;
         for(const x of S2){ if(!x.lean) continue; const tot=r.h+r.a; out.n++; if(tot===+T.line){ out.p++; continue; } const won=x.side==="over"?tot>T.line:tot<T.line; if(won){ out.w++; out.u+=dec(x.odds)-1; } else { out.l++; out.u-=1; } } } }
     S._ge2sc=out; const el=document.getElementById("ge2sc"); if(el) el.innerHTML=ge2ScTxt(); }catch(e){} finally{ S._ge2scBusy=0; } }
