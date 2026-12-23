@@ -2779,8 +2779,16 @@ function engRates(p,m){
     let pr=null; if(prevMin>=150) pr=pg.reduce((s,g)=>s+(g[k]||0)*prevGameW(g),0)/prevMin*(uScale[k]||1);
     const v=cr==null?pr:pr==null?cr:wc*cr+(1-wc)*pr; if(v!=null) ok=true; rate[k]=v||0;
   }
-  return (C.er[key]=ok?{rate, curMin, prevMin, wc}:null);
+  let trkA=null; if(ok&&parts.includes("ast")&&rate.ast>0){ const ta=trkAstF(p); if(ta){ const fe=1+wc*(ta.f-1); rate.ast*=fe; trkA=Object.assign({fe},ta); } }
+  return (C.er[key]=ok?{rate, curMin, prevMin, wc, trkA}:null);
 }
+// NBA.com potential assists: a passer whose teammates have been missing (or making) more of his set-ups than usual
+// gets pulled back toward a normal conversion rate. Conversion shrinks to the league rate over 150 potential assists;
+// half the gap is used and the factor is capped at +/-7%, then scaled by how much this season counts (wc).
+function trkAstF(p){ try{ const T=S.trk; if(!T||!T.cur) return null; const t=trkFor(p), r=t&&t.cur; if(!r||!(r.gp>=8)||!(r.pa>=2)||!(r.ast>0)) return null;
+  if(T._lgA==null){ let a=0,b=0; for(const id in T.cur){ const v=T.cur[id], g=+v[1]||0; a+=(+v[3]||0)*g; b+=(+v[4]||0)*g; } T._lgA=b>0?a/b:0.55; }
+  const K=150, c=(r.ast*r.gp+K*T._lgA)/(r.pa*r.gp+K), f=Math.max(0.93,Math.min(1.07,1+0.5*(r.pa*c/r.ast-1)));
+  return {f, pa:r.pa, ast:r.ast, conv:r.ast/r.pa, lg:T._lgA}; }catch(e){ return null; } }
 // a key teammate out tonight whose absence ISN'T already in his recent games: use how he produced per minute without him
 function engWithout(p,m,tot){
   let best=null; const mate=n=>S.players.find(x=>x.team===p.team&&x.name===n);
@@ -3870,7 +3878,7 @@ function statsTabHtml(p){
 // ---------- player tracking (NBA.com: potential assists, rebound chances; team pace & ratings) ----------
 S.trk=null;
 function trkNorm(s){ return String(s||"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g,"").replace(/[^a-z]/g,""); }
-function loadTrk(){ try{ fetch("data/tracking.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!j.F) return; const ix={}; for(const id in (j.names||{})) ix[trkNorm(j.names[id])]=id; j.ix=ix; S.trk=j; if($("detail")) try{ renderDetailOnly(); }catch(e){} }).catch(()=>{}); }catch(e){} }
+function loadTrk(){ try{ fetch("data/tracking.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!j.F) return; const ix={}; for(const id in (j.names||{})) ix[trkNorm(j.names[id])]=id; j.ix=ix; S.trk=j; try{ renderAllSoft(); }catch(e){ if($("detail")) try{ renderDetailOnly(); }catch(_){} } }).catch(()=>{}); }catch(e){} }
 function trkFor(p){ const T=S.trk; if(!T||!p) return null; const id=T.ix[trkNorm(p.name)]; if(!id) return null;
   const row=a=>{ if(!a) return null; const o={}; T.F.forEach((f,i)=>o[f]=a[i]); return o; };
   return {cur:row(T.cur[id]), l5:row(T.l5&&T.l5[id]), prev:row(T.prev&&T.prev[id]), at:T.at}; }
@@ -4055,6 +4063,9 @@ function propSignals(p,m,line,side){
   // 4. pace
   { const tm=trkTeam(p.team), op=trkTeam(p.opp), lg=trkLgPace(); if(tm&&op&&lg!=null){ const gp=(tm.pace+op.pace)/2, d=gp-lg, t=d>=1.5?1:d<=-1.5?-1:0;
       out.push({k:"pace",ic:"⚡",lab:"Pace",t:toward(t),txt:"Projected game pace "+fx(gp)+" vs league "+fx(lg)+(t>0?": more possessions":t<0?": fewer possessions":""),short:t>0?"fast game":t<0?"slow game":""}); } }
+  // 4b. potential assists (NBA.com): in the projection for assist markets
+  if(MKTS[m].parts.includes("ast")){ try{ const R=engRates(p,m), A=R&&R.trkA; if(A&&Math.abs(A.fe-1)>=0.015){ const t=A.fe>1?1:-1;
+      out.push({k:"pa",ic:"🎯",lab:"Potential assists",t:toward(t),txt:fx(A.pa)+" potential assists a game, "+Math.round(A.conv*100)+"% turned into assists (league "+Math.round(A.lg*100)+"%)"+(t>0?": teammates have missed more of his set-ups than usual, so the projection is nudged up ":": teammates have hit more of his set-ups than usual, so the projection is nudged down ")+Math.abs(Math.round((A.fe-1)*100))+"% on assists",short:t>0?"set-ups due to convert":"assists running hot"}); } }catch(e){} }
   // 5. line movement
   { const pr=p.props&&p.props[m]; if(pr&&pr.lineOpen!=null&&pr.line!=null){ const d=+pr.line-+pr.lineOpen; let t=0, txt;
       if(d){ t=d>0?1:-1; txt="Opened "+pr.lineOpen+", now "+pr.line+": the market moved toward the "+(d>0?"over":"under")+(toward(t)>0?". It agrees with this side, but the number is worse than it was":". It moved against this side, so this number is better than the open"); }
@@ -4432,7 +4443,7 @@ const CS_DEFAULT={mkt:"any", win:"szn", hr:0.7, side:"both", game:"all", juice:-
 const WIN_LABEL={l5:"L5",l10:"L10",l20:"L20",h2h:"H2H",szn:"This szn",prev:"Last szn"};
 function cheatStamp(){ // the JSON parts are the costly bit: rebuild them once per task, not on every call (this ran thousands of times per redraw)
   let J=S._csJ; if(!J){ J=S._csJ=JSON.stringify(S.lineOverride||{})+"|"+JSON.stringify(S.prices||{}); setTimeout(()=>{ S._csJ=null; },0); }
-  return [S.date,S.board&&S.board.updatedAt,S.players.length,S.primary,(S.books||[]).join(),S.disp&&S.disp.po,J].join("|"); }
+  return [S.date,S.board&&S.board.updatedAt,S.trk&&S.trk.at,S.players.length,S.primary,(S.books||[]).join(),S.disp&&S.disp.po,J].join("|"); }
 // players we shouldn't feature: under 10 games of history, or no game in the last 14 days (injured, inactive, just arrived)
 function ceThin(p){ try{ if(!p) return false; if(p._thin&&p._thin.d===S.date) return p._thin.v; const g=played(p); let v=g.length<10;
     if(!v&&g[0]&&g[0].d&&S.date){ const days=(Date.parse(S.date+"T12:00:00Z")-Date.parse(String(g[0].d).slice(0,10)+"T12:00:00Z"))/864e5; v=days>14; }
