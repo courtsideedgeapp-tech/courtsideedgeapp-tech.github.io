@@ -8955,6 +8955,32 @@ window.addEventListener("resize",()=>{ const n=window.innerWidth<1000; if(n!==wa
 { const gb=$("guideBtn"); if(gb) gb.onclick=openToolkit; }
 wireFeedback();
 if(!hasAccess()) showGate();
+// one sheet for every setting: books, display, bankroll, reset (each keeps working the way it did)
+function openSettings(){ const dark=(document.documentElement.getAttribute("data-theme")||"dark")==="dark"; let hb="all"; try{ hb=hcBook(); }catch(e){}
+  let bs=""; try{ bs=storeGet("ce_books_set",0)?booksSummary():"Choose your sportsbooks or PrizePicks"; }catch(e){}
+  openDrawer("Settings",'<div class="mmenu cset">'+
+    '<div class="mgrp lbl">Sportsbooks</div>'+
+    '<button class="btn mbooks" data-tool="books">📚 My books<span class="psub">'+esc(bs)+'</span></button>'+
+    '<label class="cset-row"><span>Heat Check book<small>Which book\'s lines the Heat Check grades on Home</small></span><select id="setHcBook">'+HC_BOOKS.map(b=>'<option value="'+b[0]+'"'+(b[0]===hb?' selected':'')+'>'+esc(b[1])+'</option>').join("")+'</select></label>'+
+    '<div class="mgrp lbl">Display</div><div class="mgrid">'+
+      '<button class="btn" data-st="theme">'+(dark?"☀ Light mode":"☾ Dark mode")+'</button>'+
+      '<button class="btn" data-st="explain">'+(S.disp.explain?"💡 Explain mode: on":"💡 Explain mode: off")+'</button>'+
+      '<button class="btn" data-st="disp">🎨 More display options</button>'+
+      '<button class="btn" data-st="fs">'+(isFocus()?"⤡ Exit full screen":"⛶ Full screen")+'</button></div>'+
+    '<div class="mgrp lbl">Bankroll</div>'+
+    '<button class="btn mbooks" data-tool="bank">🏦 Bankroll<span class="psub">Your bankroll and unit size</span></button>'+
+    '<div class="mgrp lbl">Reset</div>'+
+    '<button class="btn mbooks cset-reset" data-st="reset">↺ Reset filters, sorts and pins<span class="psub">Also clears tonight\'s watchlist. Past picks and your history stay.</span></button>'+
+  '</div>',root=>{
+    const sel=root.querySelector("#setHcBook"); if(sel) sel.onchange=()=>{ storeSet("ce_hcbook",sel.value); try{ renderAll(); }catch(e){} toast("Heat Check book: "+sel.options[sel.selectedIndex].text); };
+    root.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{ const k=b.dataset.st;
+      if(k==="theme"){ const t=dark?"light":"dark"; storeSet("gb_theme",t); applyTheme(t); openSettings(); }
+      else if(k==="explain"){ markSeen("explain"); S.disp.explain=!S.disp.explain; storeSet("gb_disp",S.disp); applyDisp(); renderAll(); openSettings(); }
+      else if(k==="disp") openDisplay();
+      else if(k==="fs"){ closeDrawer(); toggleFull(); }
+      else if(k==="reset"){ if(!b.classList.contains("arm")){ b.classList.add("arm"); b.firstChild.textContent="Tap again to reset "; setTimeout(()=>{ if(b.isConnected){ b.classList.remove("arm"); b.firstChild.textContent="↺ Reset filters, sorts and pins"; } },4000); return; }
+        try{ ["cs_cheat","ce_pts","ce_gview","ce_hsc","ce_pins"].forEach(x=>localStorage.removeItem(x)); const w=storeGet("tt_watch",[])||[]; storeSet("tt_watch",w.filter(x=>!(x&&x.date===S.date))); }catch(e){}
+        location.reload(); } }); }); }
 function openMenu(){ const dark=(document.documentElement.getAttribute("data-theme")||"dark")==="dark";
   openDrawer("Menu",'<div class="mmenu">'+
     '<button class="btn mfs" data-mm="fs">'+(isFocus()?"⤡ Exit full screen":"⛶ Full screen")+'<span class="psub">'+(isFocus()?"Bring back the toolbars and banners":"Hide toolbars and banners and use the whole screen")+'</span></button>'+
@@ -8965,10 +8991,10 @@ function openMenu(){ const dark=(document.documentElement.getAttribute("data-the
     '<div class="mgrp lbl">Research tools</div><div class="mgrid"><button class="btn" data-tool="sgp">🧩 Same-game parlay</button><button class="btn" data-tool="sit">🪑 If he sits</button><button class="btn" data-mm="angles">📋 Scouting Report</button><button class="btn" data-mm="watch">★ Watchlist</button><button class="btn" data-mm="live">📡 Refresh live stats</button></div>'+
     '<div class="mgrp lbl">Your money</div><div class="mgrid"><button class="btn" data-tool="bank">🏦 Bankroll</button><button class="btn" data-tool="tend">📊 Your tendencies</button><button class="btn" data-tool="habits">🧠 Stay sharp</button></div>'+
     '<div class="mgrp lbl">Learn</div><div class="mgrid"><button class="btn" data-mm="explain">'+(S.disp.explain?"💡 Explain mode: on":"💡 Explain mode: off")+'</button><button class="btn" data-mm="guide">📘 How it works</button><button class="btn" data-tool="record">📈 Track record</button></div>'+
-    '<div class="mgrp lbl">Settings &amp; beta</div><div class="mgrid"><button class="btn" data-mm="disp">🎨 Display</button><button class="btn" data-mm="theme">'+(dark?"☀ Light mode":"☾ Dark mode")+'</button><a class="btn fblink" href="#" target="_blank" rel="noopener">✉ Feedback</a><button class="btn suplink">♥ Support the beta</button></div></div>'+
+    '<div class="mgrp lbl">Settings &amp; beta</div><div class="mgrid"><button class="btn" data-mm="settings">⚙ Settings</button><a class="btn fblink" href="#" target="_blank" rel="noopener">✉ Feedback</a><button class="btn suplink">♥ Support the beta</button></div></div>'+
     '<p class="psub" style="margin-top:16px">Tip: add this page to your home screen to open it like an app.</p>',root=>{
     root.querySelectorAll("[data-mm]").forEach(b=>b.onclick=()=>{ const k=b.dataset.mm;
-      if(k==="fs"){ closeDrawer(); toggleFull(); } else if(k==="tools") openToolkit(); else if(k==="watch") openWatch(); else if(k==="guide") openGuide(); else if(k==="disp") openDisplay(); else if(k==="angles") openAngles(); else if(k==="live"){ closeDrawer(); refreshLive(); } else if(k==="explain"){ markSeen("explain"); S.disp.explain=!S.disp.explain; storeSet("gb_disp",S.disp); applyDisp(); renderAll(); openMenu(); }
+      if(k==="fs"){ closeDrawer(); toggleFull(); } else if(k==="tools") openToolkit(); else if(k==="watch") openWatch(); else if(k==="guide") openGuide(); else if(k==="disp") openDisplay(); else if(k==="settings") openSettings(); else if(k==="angles") openAngles(); else if(k==="live"){ closeDrawer(); refreshLive(); } else if(k==="explain"){ markSeen("explain"); S.disp.explain=!S.disp.explain; storeSet("gb_disp",S.disp); applyDisp(); renderAll(); openMenu(); }
       else { const t=dark?"light":"dark"; storeSet("gb_theme",t); applyTheme(t); openMenu(); } }); wireFeedback(); }); }
 { const mm=$("mMenu"); if(mm) mm.onclick=openMenu; const mw=$("mWatch"); if(mw) mw.onclick=openWatch;
   const ms=$("mSearch"); if(ms) ms.onclick=()=>{ const on=!document.body.classList.contains("msearch"); document.body.classList.toggle("msearch",on); if(on){ const q=$("q"); if(q) q.focus(); } }; }
@@ -11637,6 +11663,7 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.cset .mbooks{width:100%}.cset-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 4px;padding:12px 14px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:14px}.cset-row span{display:flex;flex-direction:column;font-weight:600}.cset-row small{font-weight:400;opacity:.7;font-size:12px;margin-top:2px}.cset-row select{font:inherit;padding:8px 10px;border-radius:10px;background:var(--panel2,#1b2233);color:inherit;border:1px solid var(--line,rgba(255,255,255,.18))}.cset-reset.arm{border-color:#e0a040;color:#e0a040}
 .gread .gr-v.gc-ov{background:rgba(23,122,69,.22);color:#7fdca5;border:1px solid rgba(46,160,96,.55)}
 .gread .gr-v.gc-un{background:rgba(31,79,184,.25);color:#a9c4ff;border:1px solid rgba(80,125,230,.6)}
 .gread .gr-v.gc-side{background:color-mix(in srgb,var(--tc) 30%,transparent);color:#fff;border:1px solid color-mix(in srgb,var(--tc) 75%,#fff 10%)}
