@@ -3762,7 +3762,7 @@ function renderProps(){
   if(!S.players.length&&S._loading){ el.innerHTML=skelHtml(5); return; }
   if(!S.players.length){
     el.innerHTML = emptyBlock("Player props load with the daily feed",
-      "Each afternoon the board fills with every rotation player in the day's games: DraftKings props, hit rates over the last 5, 10 and 20 games, head-to-head, and how the opponent defends their position. Game lines and injuries are on the Games tab.");
+      "Each afternoon the board fills with every rotation player in the day's games: props from DraftKings, bet365, FanDuel, BetMGM, Fanatics and PrizePicks, hit rates over the last 5, 10 and 20 games, head-to-head, and how the opponent defends their position. Game lines and injuries are on the Games tab.");
     return;
   }
   const games=(S.board&&S.board.games)||[], rows=[]; let outN=0;
@@ -4259,8 +4259,8 @@ function detailHtml(){
   const needEntry = ovr==null && S.primary!=="dk" && !!S.editPrim;
   const promptEntry = ovr==null && S.primary!=="dk" && bookLine(S.primary)==null && !S.editPrim;
   const using = ovr!=null ? "Your custom line" : !L ? "" : L.src==="est" ? "Estimated from his last 20 games (no book line posted)" :
-    (S.primary!=="dk" && bookLine(S.primary)==null) ? "Using DraftKings until you type in the "+srcName(S.primary)+" line" :
-    L.src==="DraftKings" ? "DraftKings · updates automatically" : L.src+" · typed in by you";
+    (S.primary!=="dk" && bookLine(S.primary)==null) ? srcName(S.primary)+" hasn't posted this line yet, so this is DraftKings' line" :
+    L.src==="DraftKings" ? "DraftKings · updates automatically" : L.src+(pm&&pm.auto?" · updates automatically":" · typed in by you");
   const showCustom = ovr!=null || S.showCustom;
   const bo3=line?bestPrice(p,m,line,"over"):null, bu3=line?bestPrice(p,m,line,"under"):null, foldOpen=needEntry||showCustom||!!S.lbOpen;
   const mkOrder=BOARD_MKTS.concat(YES_MKTS).filter(k=>MKTS[k]);
@@ -4275,7 +4275,7 @@ function detailHtml(){
     (needEntry?'<div class="lb2-enter"><div class="lb2-q">What\'s the '+esc(srcName(S.primary))+' line?</div>'+
       '<div class="lb2-row"><input id="pq_line" inputmode="decimal" placeholder="e.g. '+(line||"5.5")+'" value="'+(pm.line==null?"":esc(pm.line))+'" aria-label="'+esc(srcName(S.primary))+' line"><button class="btn primary" id="pqSave">Use this line</button>'+'<button class="btn" id="pqCancel">Cancel</button>'+'</div>'+
       (S.primary!=="pp"?'<details class="lb2-odds"><summary>Add the odds too (optional)</summary><div class="lb2-row"><label>Over <input id="pq_over" inputmode="numeric" placeholder="-110" value="'+(pm.over==null?"":esc(pm.over))+'"></label><label>Under <input id="pq_under" inputmode="numeric" placeholder="-110" value="'+(pm.under==null?"":esc(pm.under))+'"></label></div></details>':'<div class="psub">PrizePicks has no odds, so the line is all you need.</div>')+
-      '<div class="psub">DraftKings comes in automatically. Other books you type in once from their app, and it\'s saved for you.</div></div>':'')+
+      '<div class="psub">Lines from DraftKings, bet365, FanDuel, BetMGM, Fanatics and PrizePicks load automatically. Type one in only if your app shows a different number: yours wins.</div></div>':'')+
     (showCustom?'<div class="lb2-enter"><div class="lb2-q">Try your own line</div><div class="lb2-row"><input id="dLine" inputmode="decimal" value="'+(ovr!=null?ovr:line)+'" aria-label="Custom line"><button class="btn primary" id="dLineSet">Use</button>'+(ovr!=null||S.showCustom?'<button class="btn" id="dReset">Back to book line</button>':'')+'</div><div class="psub">Handy for alt lines: see how often he clears any number.</div></div>':'')+
     (!needEntry&&ovr==null&&!S.showCustom&&S.primary!=="dk"&&bookLine(S.primary)!=null?'<div class="psub">'+esc(srcName(S.primary))+' line saved. <button class="linkbtn" id="pqEdit">Change it</button></div>':'')+
   '</div></details></div>';
@@ -4524,12 +4524,12 @@ function csWhy(r,c){ // one plain line: why this prop is on the sheet
   return out.filter(Boolean).join(" · "); }
 function renderCheat(){
   const el=$("view-cheat"); if(!el) return;
-  if(!S.players.length){ el.innerHTML=emptyBlock("The cheat sheet fills with the daily feed","It ranks every DraftKings prop tonight by hit rate, streak, matchup and price."); return; }
+  if(!S.players.length){ el.innerHTML=emptyBlock("The cheat sheet fills with the daily feed","It ranks every main prop line tonight by hit rate, streak, matchup and price."); return; }
   const c=S.cs, rows=(()=>{ const r=cheatRows(); if(!c.passOnly||TF_RETIRED) return r; const ids=passIds(); return r.filter(x=>ids.has(x.pid+"_"+x.m+"_"+x.side+"_"+x.line)); })(), shown=S.csShown||40, games=(S.board&&S.board.games)||[];
   const emoBar=emoFilter(rows);
   if(S.csIntro==null){ try{ S.csIntro=storeGet("cs_intro2",0); }catch(e){ S.csIntro=1; } }
   const intro='<details class="panel cs-intro"'+(S.csIntro?' open':'')+'><summary><b>📋 What the cheat sheet is</b><span class="psub">and how it differs from the full board</span></summary>'+
-    '<p>The <b>full props board</b> shows each player\'s single best line with the whole breakdown. The <b>cheat sheet</b> goes wide: every DraftKings line tonight, both sides, filtered to the ones that have actually been hitting, and ranked best first. It\'s a shortlist, not a list of picks.</p>'+
+    '<p>The <b>full props board</b> shows each player\'s single best line with the whole breakdown. The <b>cheat sheet</b> goes wide: every main prop line tonight, both sides, filtered to the ones that have actually been hitting, and ranked best first. It\'s a shortlist, not a list of picks.</p>'+
     '<p>Each row says <b>why it\'s here</b> in one line under the prop: how often it\'s hit, any streak, the matchup, what the projection says and whether the price still leaves an edge. A prop that\'s hit a lot but has <i>no edge</i> means the book has already priced it in.</p>'+
     '<ol class="cs-steps"><li>Set the window and floor (default: last 10 games, 70%+).</li><li>Narrow it with the icon filters, e.g. 🤑 Value only, or show 📼 Check the tape or 😈 Fade to see what needs a second look.</li><li>Tap a row to open the player and do the homework before you bet.</li></ol></details>';
   const sel=(id,lbl,opts,v)=>'<label class="fld"><span>'+lbl+'</span><select id="'+id+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(String(v)===String(o[0])?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label>';
@@ -5958,7 +5958,7 @@ function renderParlay0(el){
     '<label>At least<select id="pbH">'+[[0.5,"50%+"],[0.6,"60%+"],[0.7,"70%+"],[0.8,"80%+"],[0.9,"90%+"],[1,"100%"]].map(o=>'<option value="'+o[0]+'"'+(S.pb.minHr===o[0]?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label>'+
     '<button class="btn primary" id="pbGo">'+(S.pbGame?((S.sgp[S.pbGame]||[]).length?"↻ Rebuild for me":"Build it for me"):S.pbSeed?"Run it back":"Build the "+threatName(S.legs))+'</button>'+(pbChanged()?'<button class="btn" id="pbReset" type="button">↺ Reset filters</button>':'')+'</div>'+
     '<div class="books" id="pbBooks"><span class="lbl">Books I can use <a href="#" data-tool="books" style="text-transform:none;letter-spacing:0;font-weight:600;margin-left:6px">Set my default books →</a></span>'+[["dk","DraftKings"]].concat(BOOKS).map(b=>'<label><input type="checkbox" value="'+b[0]+'"'+(S.pb.books.includes(b[0])?" checked":"")+'>'+esc(b[1])+'</label>').join("")+'</div>'+
-    '<div class="note">DraftKings prices load automatically. Other books only count once you\'ve entered their price on a player\'s page.</div>'+
+    '<div class="note">Prices from DraftKings, bet365, FanDuel, BetMGM and Fanatics load automatically. A price you type on a player\'s page overrides the feed.</div>'+
     '<div class="pbchecks" id="pbChecks"><span class="lbl">Parlay check rules <span class="psub" style="text-transform:none;letter-spacing:0;font-weight:500">· legs that break a rule you tick are skipped</span></span>'+
       [["clash","Skip legs that work against each other","Two scorers on one team, or opposite sides of one game"],["blowout","Skip overs in likely blowouts","Games with a 10+ point spread, where starters can sit"],["tough","Skip tough matchups","Overs against a top-third defence for his position, unders against a bottom-third one"],["oneTeam","One leg per team","Spreads the risk across more teams"],["help","🤝 Favour teammates who help each other","Pairs one player's assists over with a teammate's scoring over when both qualify"]].map(c=>'<label class="pbck"><input type="checkbox" value="'+c[0]+'"'+(pbCheck(c[0])?" checked":"")+'><span><b>'+c[1]+'</b><small>'+c[2]+'</small></span></label>').join("")+'</div>';
   const rules=earlyNote(pbWin(),S.pb.forceCur,"pb")+'<div class="note">Every leg must be '+({both:"an over or an under",over:"an over",under:"an under"})[pbSide()]+', hit at least '+Math.round(S.pb.minHr*100)+'% of '+({l5:"the last 5 games",l10:"the last 10 games",l20:"the last 20 games",szn:"this season\'s games",prev:"last season\'s games",h2h:"his games against tonight\'s opponent"})[pbWin()]+', be priced between '+am(S.pb.juice)+' and '+(S.pb.longest?am(S.pb.longest):"any plus price")+' ('+(S.pb.juice<MAX_JUICE?'<b style="color:var(--warn)">past '+MAX_JUICE+' is not recommended</b>':'never past '+MAX_JUICE+' by default')+') at a book you\'ve ticked, show a positive estimated edge, and come from a player averaging 20+ minutes who isn\'t listed out or doubtful. Players who changed teams are left out until they have games with their new team.</div>';
@@ -7867,7 +7867,7 @@ function openBooks(){
   const draw=()=>'<div class="mybk"><p class="psub" style="margin:0">Pick every app you use. Your <b>main book</b> sets the line shown on every player. The Threat only builds with your books, and price comparisons only show your books.</p>'+
     '<div><div class="lbl" style="margin-bottom:8px">Where I play</div><div class="mybk-grid">'+MYBK_ALL.map(b=>'<label class="mybk-chip"><input type="checkbox" value="'+b[0]+'"'+(sel.includes(b[0])?" checked":"")+'><span>'+esc(b[1])+(MYBK_NOTE[b[0]]?'<small>'+MYBK_NOTE[b[0]]+'</small>':'')+'</span></label>').join("")+'</div></div>'+
     '<div><div class="lbl" style="margin-bottom:8px">My main book</div><div class="mybk-main" role="group" aria-label="Main book">'+sel.map(k=>'<button data-main="'+k+'" aria-pressed="'+(k===main)+'">'+esc(bkName(k))+'</button>').join("")+'</div>'+
-    (main==="pp"?'<p class="psub" style="margin:8px 0 0">PrizePicks mode adds a break-even check for Power and Flex plays on every player.</p>':main!=="dk"?'<p class="psub" style="margin:8px 0 0">DraftKings lines load automatically, so until you type in a '+esc(bkName(main))+' line you\'ll see the DraftKings line, clearly labelled. If '+esc(bkName(main))+' is different, type it on that player\'s page once and it sticks.</p>':'')+'</div>'+
+    (main==="pp"?'<p class="psub" style="margin:8px 0 0">PrizePicks mode adds a break-even check for Power and Flex plays on every player.</p>':main!=="dk"?'<p class="psub" style="margin:8px 0 0">'+esc(bkName(main))+' lines load automatically. Where '+esc(bkName(main))+' hasn\'t posted a line, you\'ll see DraftKings\' line, clearly labelled. If your app shows a different number, type it on that player\'s page and yours wins.</p>':'')+'</div>'+
     '<button class="btn primary" id="bkSave" style="justify-self:start">Save my books</button></div>';
   const redraw=()=>{ const b=$("drawerBody"); if(!b) return; b.innerHTML=draw(); bind(b); };
   const bind=root=>{ root.querySelectorAll(".mybk-grid input").forEach(c=>c.onchange=()=>{ sel=[...root.querySelectorAll(".mybk-grid input:checked")].map(x=>x.value); if(!sel.includes(main)) main=sel[0]||"dk"; redraw(); });
