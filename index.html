@@ -9576,10 +9576,10 @@ function ceGamesTop(all){
     const mid=stG==="pre"?'<small>tip</small>'+esc(G.tip?fmtTip(G.tip).replace(" ET",""):""):stG==="live"?'<small>live</small>'+esc(LG&&LG.away!=null?lvS(LG.away)+"–"+lvS(LG.home):""):'<small>final</small>'+esc(LG&&LG.away!=null?lvS(LG.away)+"–"+lvS(LG.home):"");
     const fr=[[fv,sprC(sh)],[lean(G),"cx-lean"],[tG!=null?"O/U "+tG:"",""],[pG!=null?(paceC(pG)==="cx-fast"?"⚡ ":paceC(pG)==="cx-slow"?"🐢 ":"")+"pace "+fx(pG):"",paceC(pG)]].filter(x=>x[0]).map(x=>'<span class="'+x[1]+'">'+esc(x[0])+'</span>').join("");
     const last=nm=>{ const w=String(nm||"").replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i,"").split(" "); return w[w.length-1]; };
-    const tile=o=>{ const r=o.r; let e=r.est; if(e==null){ try{ e=estFor(r); }catch(_){} } const gr=o.hc?gradeOf(e):null;
+    const tile=o=>{ const r=o.r; let e=r.est; if(e==null){ try{ e=estFor(r); }catch(_){} } const gr=gradeOf(e);
       return '<button type="button" class="cgx-pt" data-pl="'+esc(r.pid)+'" data-m="'+r.m+'" style="--tc:'+col(r.p.team)+'"><span class="cgx-e">'+(o.hc?'🔥':'🤑')+'</span>'+
-        (o.hc?'<i class="grd '+gradeCls(gr)+'">'+(gr||'—')+'</i>':'<i class="cgx-ev">+'+Math.round((r.ev||0)*100)+'%<small>EV</small></i>')+
-        '<b>'+esc(last(r.name))+'</b><small>'+esc((r.side==="under"?"u":"o")+r.line+" "+MKTS[r.m].short.toLowerCase())+'</small></button>'; };
+        '<i class="grd '+gradeCls(gr)+'">'+(gr||'—')+'</i>'+
+        '<b>'+esc(last(r.name))+'</b><small>'+esc((r.side==="under"?"u":"o")+r.line+" "+MKTS[r.m].short.toLowerCase())+(!o.hc&&r.ev!=null?" · +"+Math.round(r.ev*100)+"% EV":"")+'</small></button>'; };
     const P=props(G).slice(0,2);
     const edgesAll=all.reduce((a,x)=>a+props(x).length,0);
     const slate=(x,k)=>{ const st=live(x); let L=null; try{ L=liveGame(x.id); }catch(_){}
