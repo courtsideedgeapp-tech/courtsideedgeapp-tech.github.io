@@ -2779,7 +2779,7 @@ function engRates(p,m){
     let pr=null; if(prevMin>=150) pr=pg.reduce((s,g)=>s+(g[k]||0)*prevGameW(g),0)/prevMin*(uScale[k]||1);
     const v=cr==null?pr:pr==null?cr:wc*cr+(1-wc)*pr; if(v!=null) ok=true; rate[k]=v||0;
   }
-  let trkA=null; if(ok&&parts.includes("ast")&&rate.ast>0){ const ta=trkAstF(p); if(ta){ const fe=1+wc*(ta.f-1); rate.ast*=fe; trkA=Object.assign({fe},ta); } }
+  let trkA=null; if(ok&&parts.includes("ast")&&rate.ast>0){ const ta=trkAstF(p); if(ta){ const fe=1+wc*(ta.f-1); trkA=Object.assign({fe},ta); } }
   return (C.er[key]=ok?{rate, curMin, prevMin, wc, trkA}:null);
 }
 // NBA.com potential assists: a passer whose teammates have been missing (or making) more of his set-ups than usual
@@ -2844,10 +2844,11 @@ function engProj(p,m){
       let wo=engWithout(p,m,tot); if(!wo){ try{ const ob=outBump(p,m), ms=ob?ob.parts.filter(x=>!x.role&&Math.abs(x.ratio-1)>=0.02):[];
         if(ms.length){ const r=ms.reduce((s,x)=>s*(1+(x.est?0.5:0.8)*(x.ratio-1)),1); wo={name:ms.map(x=>x.name).join(", "), ratio:Math.max(0.85,Math.min(1.2,r)), est:true}; } }catch(e){} }
       const back=engMateBack(p,m,R); const obo=MKTS[m].parts.includes("reb")?oppBigsOut(p):null, oboF=obo&&tot>0?1+(obo.ratio-1)*(R.rate.reb||0)/tot:1;
-      const wr=(wo?wo.ratio:1)*(back?back.ratio:1), rpm=tot*envF*opp*wr*oboF;
+      const trkF=R.trkA&&tot>0?1+(R.trkA.fe-1)*(R.rate.ast||0)/tot:1; // potential assists, applied on top so the teammate-out ratios still compare raw rates
+      const wr=(wo?wo.ratio:1)*(back?back.ratio:1), rpm=tot*envF*opp*wr*oboF*trkF;
       const DP=engDispP(p,m,R), mean=rpm*mp.min, sdMin=Math.max(5.5,Math.min(9,(mp.hi-mp.lo)/2*1.3)), phi=DP.phi;
       const variance=mean*phi+rpm*rpm*sdMin*sdMin;
-      v={mean, variance, min:mp.min, sdMin, rpm, rate36:tot*36, pace, env, envF, opp, dv, wo, back, obo, oboF, wc:R.wc, curMin:R.curMin, phi, dp:DP};
+      v={mean, variance, min:mp.min, sdMin, rpm, trkF, rate36:tot*36, pace, env, envF, opp, dv, wo, back, obo, oboF, wc:R.wc, curMin:R.curMin, phi, dp:DP};
     } } }catch(e){ v=null; }
   return (C.ep[key]=v);
 }
