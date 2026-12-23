@@ -11191,7 +11191,7 @@ h2,h3,.big{font-family:var(--display);letter-spacing:.02em}
     for(var k in MAP){ NAV_GRP[k]=MAP[k]; }
     for(var g in GRP_SUB){ delete GRP_SUB[g]; }
     GRP_SUB.scout=[["scoutrep","📼 Scouting Report"],["stats","📊 Stats"]];
-    GRP_SUB.props=[["props","🤑 Props"],["parlay","🧩 The Threat"]];
+    GRP_SUB.props=[["props","🤑 Props"],["cheat","📋 Cheat sheet"],["parlay","🧩 The Threat"]];
     GRP_SUB.play=[["record","📈 Record"],["bets","🧾 Shot Log"],["bank","🏦 Bankroll"]];
     var nav=document.getElementById("ce5"), ind=document.getElementById("ce5ind"), world=document.getElementById("ceWorld"), main=document.querySelector("main.wrap");
     function sync(t){ var g=MAP[t]||"home"; last[g]=t; var i=G5.indexOf(g);
@@ -11873,6 +11873,9 @@ html[data-theme="light"] .gread .gr-v.gc-ov{color:#136a3b}html[data-theme="light
 #grpSwitch .hp-seg button[data-grp="stats"]::after{content:"Leaders · Trends · Margins"}
 #grpSwitch .hp-seg button[data-grp="props"]::after{content:"Every line, graded"}
 #grpSwitch .hp-seg button[data-grp="parlay"]::after{content:"Build and check a slip"}
+#grpSwitch .hp-seg button[data-grp="cheat"]::after{content:"Every line, ranked"}
+#grpSwitch .hp-seg:has(>button:nth-child(3)) button{font-size:15px!important;padding:8px 10px!important;gap:3px}
+#grpSwitch .hp-seg:has(>button:nth-child(3)) button::after{font-size:10.5px}
 #grpSwitch .hp-seg button[data-grp="record"]::after{content:"Picks graded"}
 #grpSwitch .hp-seg button[data-grp="bets"]::after{content:"Your bets"}
 #grpSwitch .hp-seg button[data-grp="bank"]::after{content:"Limits and units"}
