@@ -7620,10 +7620,10 @@ function ttrRt(abbr){ const T=(S.board&&S.board.teams)||{}; const pick=a=>{ cons
 function ttrRtStrip(abbr){ const r=ttrRt(abbr); if(!r) return '';
   const n=r.n||30, top=Math.round(n/3), bot=n-top+1;
   const tone=(k,rk)=>!rk?'':k==="p"?(rk<=top?' rk-fast':rk>=bot?' rk-slow':''):(rk<=top?' rk-good':rk>=bot?' rk-bad':'');
-  const c=(l,v,rk,k)=>'<span class="ttr-rc'+tone(k,rk)+'"><span class="ttr-l">'+l+'</span><b>'+fx(v,1)+'</b>'+(rk?'<span class="ttr-rk">#'+rk+' of '+n+'</span>':'')+'</span>';
+  const c=(l,v,rk,k)=>'<span class="ttr-rc'+tone(k,rk)+'"><span class="ttr-l">'+l+'</span><b>'+fx(v,1)+'</b>'+(rk?'<span class="ttr-rk" title="#'+rk+' of '+n+'">#'+rk+'</span>':'')+'</span>';
   const net=(r.ortg!=null&&r.drtg!=null)?r.ortg-r.drtg:null;
     let mg=null; try{ mg=ttrMarg(abbr); }catch(e){}
-  const mc=(l,v,rk,sign,cnt)=>v==null?'':'<span class="ttr-rc'+tone("o",rk)+'"><span class="ttr-l">'+l+' <i class="ttr-mn">'+cnt+'</i></span><b>'+sign+fx(v,1)+'</b>'+(rk?'<span class="ttr-rk">#'+rk+' of '+n+'</span>':'')+'</span>';
+  const mc=(l,v,rk,sign,cnt)=>v==null?'':'<span class="ttr-rc'+tone("o",rk)+'"><span class="ttr-l">'+l+' <i class="ttr-mn">'+cnt+'</i></span><b>'+sign+fx(v,1)+'</b>'+(rk?'<span class="ttr-rk" title="#'+rk+' of '+n+'">#'+rk+'</span>':'')+'</span>';
   const mrow=mg&&(mg.w!=null||mg.l!=null)?'<div class="ttr-rt ttr-mg">'+mc("Win by",mg.w,mg.rw,"+",mg.nw+" W")+mc("Lose by",mg.l,mg.rl,"−",mg.nl+" L")+'</div>':'';
   return '<div class="ttr-rt">'+c("Pace",r.pace,r.rp,"p")+c("Off rtg",r.ortg,r.ro,"o")+c("Def rtg",r.drtg,r.rd,"d")+(net!=null?'<span class="ttr-rc"><span class="ttr-l">Net</span><b class="'+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+fx(net,1)+'</b></span>':'')+'</div>'+mrow; }
 // average margin in wins and in losses, ranked across the league (wins: bigger = #1; losses: closest = #1)
@@ -11675,6 +11675,17 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.ttr-card.ttr-card{gap:4px!important;padding:9px 11px!important}
+.ttr-card .ttr-c b{font-size:20px!important}
+.ttr-card .ttr-2{display:none}
+.ttr-card .ttr-rt{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 8px!important;margin:4px 0 2px!important;align-items:start}
+.ttr-card .ttr-rt.ttr-mg{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ttr-card .ttr-rt.ttr-mg .ttr-rc{grid-column:span 2}
+.ttr-card .ttr-rc{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:baseline;column-gap:5px;row-gap:0}
+.ttr-card .ttr-rc .ttr-l{grid-column:1/-1;font-size:10px!important}
+.ttr-card .ttr-rc b{font-size:14px!important}
+.ttr-card .ttr-rc .ttr-rk{margin:0!important;padding:0 5px!important;font-size:10px!important;line-height:15px}
+.ttr-card .ttr-od{margin-top:2px;font-size:11px}
 .ptx-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px;padding:4px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line,rgba(255,255,255,.1))}.ptx-mode button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 6px;border-radius:10px;border:0;background:transparent;color:inherit;font:600 14px/1.15 var(--body);cursor:pointer}.ptx-mode button small{font-weight:400;font-size:11px;opacity:.7}.ptx-mode button[aria-pressed="true"]{background:var(--warm72,#ffb35c);color:#1a1004}.ptx-mode button[aria-pressed="true"] small{opacity:.8}
 .cset .mbooks{width:100%}.cset-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 4px;padding:12px 14px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:14px}.cset-row span{display:flex;flex-direction:column;font-weight:600}.cset-row small{font-weight:400;opacity:.7;font-size:12px;margin-top:2px}.cset-row select{font:inherit;padding:8px 10px;border-radius:10px;background:var(--panel2,#1b2233);color:inherit;border:1px solid var(--line,rgba(255,255,255,.18))}.cset-reset.arm{border-color:#e0a040;color:#e0a040}
 .gread .gr-v.gc-ov{background:rgba(23,122,69,.22);color:#7fdca5;border:1px solid rgba(46,160,96,.55)}
