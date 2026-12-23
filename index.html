@@ -3605,13 +3605,13 @@ function mobileProps(kind,el,rows,shown){ if(!pmNarrow()) return; el.classList.a
     list.innerHTML=rows.slice(0,shown).map((r,i)=>pmRow(r,i,kind)).join("")||'<div class="note" style="padding:14px">No props match these filters.</div>';
     board.replaceWith(list); if(more) list.after(more);
     list.querySelectorAll(".pm-r").forEach(row=>{ const r=rows[+row.dataset.i]; const go=()=>pmOpen(row,r,kind); row.onclick=go; row.onkeydown=e=>{ if(e.target===row&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); go(); } }; }); }
-  const G=$("pmG"), M=$("pmM");
+  const G=hd.querySelector("#pmG"), M=hd.querySelector("#pmM");
   if(G) G.onchange=()=>{ if(cs){ S.cs.game=G.value; try{ storeSet("cs_cheat",S.cs); }catch(e){} S.csShown=40; } else { S.filterGame=G.value; S.rowsShown=40; } pmRerender(); };
   if(M) M.onchange=()=>{ if(cs){ S.cs.mkt=M.value; try{ storeSet("cs_cheat",S.cs); }catch(e){} S.csShown=40; } else { S.filterMkt=M.value; S.rowsShown=40; } pmRerender(); };
   hd.querySelectorAll("[data-pmx]").forEach(b=>b.onclick=()=>pmClear(b.dataset.pmx));
   hd.querySelectorAll("[data-pcat]").forEach(b=>b.onclick=()=>{ S.pcat=b.dataset.pcat; S.rowsShown=40; pmRerender(); });
   hd.querySelectorAll("[data-psort]").forEach(b=>b.onclick=()=>{ const [a,d]=b.dataset.psort.split(":"); S.sort={k:a,d:+d}; S.rowsShown=40; pmRerender(); });
-  const F=$("pmF"); if(F) F.onclick=()=>pmSheet(kind);
+  const F=hd.querySelector("#pmF"); if(F) F.onclick=()=>pmSheet(kind);
   S._pmN=rows.length; }
 // ===== Props: sortable research table (one row per prop; tap a column to sort; unpriced props sink to the bottom) =====
 const PTX_COLS=[["name","Player",1],["ours","Grade",-1],["ev","EV",-1],["price","Price",-1],["l5","L5",-1],["l10","L10",-1],["szn","Season",-1],["proj","Proj",-1],["mu","Matchup",-1],["move","Move",-1],["min","Min",-1],["tip","Tip",1]];
