@@ -5248,7 +5248,11 @@ function gmModel(g){ // the model's own game read: team ratings (pace x offence 
   // a bottom-up version from player projections overshot totals by ~12 pts on Dec 20-22 (prop projections stack usage boosts), so it waits for a team-constrained rebuild
   const W=(S.st&&S.st.tw)||15, TS=tSzn(); let A=null,H=null; try{ A=teamAgg(teamSzn(g.away.log,TS),W); H=teamAgg(teamSzn(g.home.log,TS),W); }catch(e){} if(!A||!H) return null;
   const pace=(A.pace+H.pace)/2, out={away:{pts:pace*(A.ortg+H.drtg)/200-1.25}, home:{pts:pace*(H.ortg+A.drtg)/200+1.25}};
-  const t=out.home.pts+out.away.pts, m=out.home.pts-out.away.pts, o=g.odds||{}, R={away:out.away, home:out.home, tot:t, marg:m, calls:[]};
+  let t=out.home.pts+out.away.pts, m=out.home.pts-out.away.pts; const o=g.odds||{};
+  try{ const tl0=o.total&&o.total.line!=null?o.total.line:null, hs=o.spread&&o.spread.home&&o.spread.home.line!=null?o.spread.home.line:null; // same numbers as the public read
+    if(tl0!=null){ const c=ckOne("over "+tl0,g); if(c&&c.proj!=null) t=c.proj; } if(hs!=null){ const c=ckOne(g.home.abbr+" "+((+hs>0?"+":"")+hs),g); if(c&&c.marg!=null) m=c.marg; }
+    const k=t/(out.home.pts+out.away.pts); out.home.pts=(t+m)/2; out.away.pts=(t-m)/2; }catch(e){}
+  const R={away:out.away, home:out.home, tot:t, marg:m, calls:[]};
   const tl=o.total&&o.total.line!=null?+o.total.line:null, sl=o.spread&&o.spread.home&&o.spread.home.line!=null?+o.spread.home.line:null;
   if(tl!=null){ const gap=t-tl, mv=o.total.open!=null?tl-(+o.total.open):0; R.calls.push({mk:"tot",sd:gap>=0?"over":"under",ln:tl,gap:Math.abs(gap),o:gap>=0?o.total.over:o.total.under,mv,
       warn:Math.abs(mv)>=GE2.moveMin&&Math.sign(mv)!==Math.sign(gap)?"Line moved "+fx(Math.abs(mv))+(mv<0?" down":" up")+" since open, against this call":""}); }
@@ -5310,6 +5314,7 @@ async function ge2Score(){ if(S._ge2scBusy||S._ge2sc||recIsPub()||!S.db||S.mode=
       for(const gm of doc.games){ const T=gm.tot, r=gm.res; if(!T||!r||T.line==null) continue; const S2=ge2Total(T.line,T.open,T.o!=null?T.o:-110,T.u!=null?T.u:-110); if(!S2) continue;
         for(const x of S2){ if(!x.lean) continue; const tot=r.h+r.a; out.n++; if(tot===+T.line){ out.p++; continue; } const won=x.side==="over"?tot>T.line:tot<T.line; if(won){ out.w++; out.u+=dec(x.odds)-1; } else { out.l++; out.u-=1; } } } }
     S._ge2sc=out; const el=document.getElementById("ge2sc"); if(el) el.innerHTML=ge2ScTxt(); }catch(e){} finally{ S._ge2scBusy=0; } }
+document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.target.closest('[data-grmore]'); if(b){ b.parentElement.classList.toggle('on'); } });
 function gameReadHtml(g){ // market-anchored read: the posted line is the baseline; our number only leans when it disagrees by 3+ pts
   const o=g.odds||{}, sg=v=>(+v>0?"+":"")+v, f1=v=>(Math.round(v*2)/2).toFixed(1).replace(/\.0$/,"");
   const sp=["away","home"].map(sd=>o.spread&&o.spread[sd]&&o.spread[sd].line!=null?Object.assign(ckOne(g[sd].abbr+" "+sg(o.spread[sd].line),g),{sd,lab:g[sd].abbr+" "+sg(o.spread[sd].line)}):null).filter(Boolean);
@@ -5317,30 +5322,37 @@ function gameReadHtml(g){ // market-anchored read: the posted line is the baseli
   const S0=sp.find(x=>x.marg!=null), rows=[];
   const fav=(sd,m)=>m>=0?g[sd].abbr+" by "+f1(m):g[sd==="away"?"home":"away"].abbr+" by "+f1(-m);
   if(S0){ const best=sp.slice().sort((x,y)=>(y.d||0)-(x.d||0))[0], mk=-o.spread[S0.sd].line, big=best.d!=null&&best.d>=3;
-    rows.push({k:"Spread",cls:"no",tag:"No call",head:big?"Our number differs by "+f1(best.d)+" pts":"Line looks right",
-      n:"Market: "+fav(S0.sd,mk)+" · Our number: "+fav(S0.sd,S0.marg)+(big?" · "+f1(best.d)+" pts off the line":"")+(function(){ const op=o.spread[S0.sd].open; if(op==null||+op===+o.spread[S0.sd].line) return op!=null?" · Line hasn't moved since it opened":""; const mo=-op, mv=mk-mo, tow=Math.sign(mv)===Math.sign(S0.marg-mo); return " · Opened "+fav(S0.sd,mo)+", moved "+f1(Math.abs(mv))+(tow?" toward our number":" away from our number"); })()+(recIsPub()?" · info only, we don't call spreads":" · info only: our 3+ pt spread leans went 86-77 (53%) in testing, about break-even")});
+    const dd=best.d!=null?best.d:0, on=dd<1;
+    rows.push({k:"Spread",cls:on?"no":"trk",tag:on?"On the line":"Tracked: "+best.lab,head:"Ours "+fav(S0.sd,S0.marg)+" · line "+fav(S0.sd,mk),
+      n:on?"Our number agrees with the line":"We're "+f1(dd)+" pts toward "+best.lab.split(" ")[0]+". Tracked call, not a pick"});
     const ml=o.ml||{}; if(ml.away!=null&&ml.home!=null){ const pw=nCdf(S0.marg/12.5), other=S0.sd==="away"?"home":"away", sdX=big?best.sd:(pw>=0.5?S0.sd:other), pX=sdX===S0.sd?pw:1-pw, tot=impl(ml.away)+impl(ml.home), mX=impl(ml[sdX])/tot, mlLean=big&&pX-mX>=0.03;
-      rows.push({k:"Moneyline",cls:"no",tag:"No call",head:g[sdX].abbr+" ML "+am(ml[sdX]),n:"Our win chance: "+g[sdX].abbr+" "+Math.round(pX*100)+"% · market "+Math.round(mX*100)+"% (no-vig)"}); } }
+      rows.push({q:1,k:"Moneyline",cls:"no",tag:"Info",head:g[sdX].abbr+" ML "+am(ml[sdX]),n:"Our win chance: "+g[sdX].abbr+" "+Math.round(pX*100)+"% · market "+Math.round(mX*100)+"% (no-vig)"}); } }
   if(o.total&&o.total.line!=null){ const tl=+o.total.line, top=o.total.open!=null?+o.total.open:null, tmv=top!=null?tl-top:null, our=tt&&tt.proj!=null?" · Our number: "+f1(tt.proj):"";
     if(tmv!=null&&Math.abs(tmv)>=2) rows.push({k:"Total",cls:"yes",tag:"Lean",head:"✅ "+(tmv>0?"Over ":"Under ")+tl,n:"Opened "+top+", now "+tl+" ("+(tmv>0?"up ":"down ")+f1(Math.abs(tmv))+")"+our+(recIsPub()?" · The total has moved 2+ pts since it opened":" · When a total moved 2+ pts, siding with the move went 87-66 (57%) in testing")});
+    else if(tt&&tt.proj!=null){ const d=tt.proj-tl, on=Math.abs(d)<1; rows.push({k:"Total",cls:on?"no":"trk",tag:on?"On the line":"Tracked: "+(d>0?"Over ":"Under ")+tl,head:"Ours "+f1(tt.proj)+" · line "+tl,
+      n:on?"Our number agrees with the line":"We're "+f1(Math.abs(d))+" pts "+(d>0?"higher":"lower")+". Tracked call, not a pick"}); }
     else rows.push({k:"Total",cls:"no",tag:"No call",head:"Line "+tl,n:(top!=null?(tmv===0?"Hasn't moved since it opened":"Opened "+top+", only "+f1(Math.abs(tmv))+" pt move")+" · we call totals only after a 2+ pt move":"No opening line to compare")+our}); }
   try{ const tp=g.teamProps||{}, ln=(m)=>{ const x=tp[m]&&tp[m].game; if(!x||!x.length) return null; const v=x.map(r=>+r[0]).filter(v=>!isNaN(v)); return v.length?v.reduce((a,b)=>a+b,0)/v.length:null; }, tl=o.total&&o.total.line!=null?+o.total.line:null;
     const h1=ln("1st Half Total"), q1=ln("1st Quarter Total");
     if(h1!=null&&tl!=null){ const fair=0.5015*tl, gp=fair-h1;
-      rows.push({k:"1st half",cls:"no",tag:"No call",head:"Line "+h1,n:"Usual first-half share of the "+tl+" total: "+f1(fair)+(Math.abs(gp)>=1?" · the book is "+f1(Math.abs(gp))+" pts "+(gp>0?"low":"high")+" vs that share":" · in line with the game total")+" · not enough tested evidence to call first halves yet"}); }
-    if(q1!=null&&tl!=null){ const fair=0.2515*tl; rows.push({k:"1st quarter",cls:"no",tag:"No call",head:"Line "+q1,n:"Usual share: "+f1(fair)+" · not enough tested evidence to call 1st quarters yet"}); }
+      rows.push({q:1,k:"1st half",cls:"no",tag:"Info",head:"Line "+h1,n:"Usual first-half share of the "+tl+" total: "+f1(fair)+(Math.abs(gp)>=1?" · the book is "+f1(Math.abs(gp))+" pts "+(gp>0?"low":"high")+" vs that share":" · in line with the game total")+" · not enough tested evidence to call first halves yet"}); }
+    if(q1!=null&&tl!=null){ const fair=0.2515*tl; rows.push({q:1,k:"1st quarter",cls:"no",tag:"Info",head:"Line "+q1,n:"Usual share: "+f1(fair)+" · not enough tested evidence to call 1st quarters yet"}); }
     const ttp=tp["Team Total Points"]||{}, sl=o.spread&&o.spread.home&&o.spread.home.line;
     if(tl!=null&&sl!=null){ const imp={home:(tl-sl)/2,away:(tl+sl)/2}, bits=["away","home"].map(sd=>{ const x=ttp[g[sd].abbr]; if(!x||!x.length) return null; const L=x.reduce((a,r)=>a+(+r[0]),0)/x.length, d=imp[sd]-L; return g[sd].abbr+" "+L+(Math.abs(d)>=1?" (spread and total point to "+f1(imp[sd])+")":""); }).filter(Boolean);
-      if(bits.length){ const off=bits.some(b=>/point to/.test(b)); rows.push({k:"Team totals",cls:off?"mixed":"no",tag:off?"Out of line":"No call",head:bits.join(" · "),n:off?"A team total is 1+ pt off what the spread and total imply. It may be stale, so check the price before acting":"In line with the spread and total. Team totals rarely drift from the main lines"}); } }
+      if(bits.length){ const off=bits.some(b=>/point to/.test(b)); rows.push({q:off?0:1,k:"Team totals",cls:off?"mixed":"no",tag:off?"Out of line":"Info",head:bits.join(" · "),n:off?"A team total is 1+ pt off what the spread and total imply. It may be stale, so check the price before acting":"In line with the spread and total. Team totals rarely drift from the main lines"}); } }
   }catch(e){}
   if(!rows.length) return "";
   const lu=["away","home"].map(sd=>{ const L=ckLineup(g,sd); return L.notes.slice(0,3).map(x=>x.n+(x.st==="out"?" out":x.st==="back"?" back":" "+x.st)+" ("+(x.d>0?"+":"")+fx(x.d*CK_LU_K)+")").join(", "); });
   const luTxt=lu.some(Boolean)?'<div class="gr-r gr-lu"><span class="gr-k">Players</span><span class="gr-n" style="grid-column:2/-1">'+["away","home"].map((sd,i)=>lu[i]?'<b>'+esc(g[sd].abbr)+'</b> '+esc(lu[i]):"").filter(Boolean).join(" · ")+' <span class="psub">pts of margin vs their usual lineup</span></span></div>':"";
   const ctx=ckCtx(g,"away",false).concat(ckCtx(g,"away",true)).filter((x,i,a)=>a.indexOf(x)===i);
   return '<section class="gsec gread"><div class="dsec-h"><h3>Our read</h3><span class="psub">Starts from the posted line. Our number = team pace and ratings + who\'s playing tonight'+(S.trk?' · NBA.com stats as of '+esc(trkAsOf()):'')+'</span></div>'+
-    rows.map(r=>'<div class="gr-r"><span class="gr-k">'+r.k+'</span><b>'+esc(r.head)+'</b><span class="gr-v '+r.cls+'">'+r.tag+'</span><span class="gr-n">'+esc(r.n)+'</span></div>').join("")+luTxt+
+    (function(){ const mv=[]; const hs=o.spread&&o.spread.home; if(hs&&hs.open!=null&&hs.line!=null){ const a=+hs.open,b=+hs.line, fv=v=>v<0?g.home.abbr+" "+v:v>0?g.away.abbr+" "+(-v):"pick'em"; mv.push('<span><i>Spread</i> '+esc(fv(a))+' → <b>'+esc(fv(b))+'</b>'+(a===b?'':' <em class="'+(Math.abs(b-a)>=2?'big':'')+'">'+f1(Math.abs(b-a))+' toward '+esc(b>a?g.away.abbr:g.home.abbr)+'</em>')+'</span>'); }
+      const t=o.total; if(t&&t.open!=null&&t.line!=null){ const a=+t.open,b=+t.line; mv.push('<span><i>Total</i> '+a+' → <b>'+b+'</b>'+(a===b?'':' <em class="'+(Math.abs(b-a)>=2?'big':'')+'">'+(b>a?'▲ ':'▼ ')+f1(Math.abs(b-a))+'</em>')+'</span>'); }
+      return mv.length?'<div class="gr-mv"><span class="gr-mvk">Since open</span>'+mv.join("")+'</div>':""; })()+
+    rows.filter(r=>!r.q).map(r=>'<div class="gr-r"><span class="gr-k">'+r.k+'</span><b>'+esc(r.head)+'</b><span class="gr-v '+r.cls+'">'+esc(r.tag)+'</span><span class="gr-n">'+esc(r.n)+'</span></div>').join("")+
+    (rows.some(r=>r.q)?'<div class="gr-more"><button type="button" class="gr-mbtn" data-grmore>Other markets · '+rows.filter(r=>r.q).map(r=>r.k.toLowerCase()).join(", ")+' · nothing to flag <i>▾</i></button><div class="gr-mbody">'+rows.filter(r=>r.q).map(r=>'<div class="gr-r"><span class="gr-k">'+r.k+'</span><b>'+esc(r.head)+'</b><span class="gr-v '+r.cls+'">'+esc(r.tag)+'</span><span class="gr-n">'+esc(r.n)+'</span></div>').join("")+'</div></div>':'')+luTxt+
     (ctx.length?'<div class="psub" style="margin-top:6px">'+esc(ctx.join(" · "))+'</div>':'')+
-    ''+(recIsPub()?'<div class="psub" style="margin-top:8px">Every lean is a second opinion, not a pick.</div>':'<div class="gr-test"><b>How reliable is this?</b> Tested on 285 games (Oct 31–Dec 13). <b class="gr-tb">Totals</b> Siding with a 2+ pt line move went 87-66 (57%) through Dec 19. It held up through mid-December; the newest week went 3-5 on just 8 games. Our strongest signal, but not yet proven. <b class="gr-tb">1st half · 1st quarter · team totals</b> Tested on 75 games and found no reliable signal yet, so no calls. Team totals track the spread and total closely. <b class="gr-tb">Spreads</b> The posted line was closer to the final margin than our number (10.8 vs 11.3 pts off per game). Leans of 3+ pts went 86-77 (53%), barely above break-even, so spreads and moneylines are info only. <b class="gr-tb">Early in the day</b> Our number predicts which way the line moves (58% of the time when 2+ pts off the opener), so a lean is worth more before the line moves. Treat every lean as a second opinion, not a pick.</div>')+''+
+    ''+(recIsPub()?'<div class="psub" style="margin-top:8px">A lean is a second opinion, not a pick. Tracked calls are our number against the line, logged every night; they become leans only after they earn it (53%+ over 150 calls).</div>':'<div class="gr-test"><b>How reliable is this?</b> Tested on 285 games (Oct 31–Dec 13). <b class="gr-tb">Totals</b> Siding with a 2+ pt line move went 87-66 (57%) through Dec 19. It held up through mid-December; the newest week went 3-5 on just 8 games. Our strongest signal, but not yet proven. <b class="gr-tb">1st half · 1st quarter · team totals</b> Tested on 75 games and found no reliable signal yet, so no calls. Team totals track the spread and total closely. <b class="gr-tb">Spreads</b> The posted line was closer to the final margin than our number (10.8 vs 11.3 pts off per game). Leans of 3+ pts went 86-77 (53%), barely above break-even, so spreads and moneylines are info only. <b class="gr-tb">Early in the day</b> Our number predicts which way the line moves (58% of the time when 2+ pts off the opener), so a lean is worth more before the line moves. Treat every lean as a second opinion, not a pick.</div>')+''+
     '<div class="psub" style="margin-top:6px">Paste any side into the <button class="linkbtn" data-tool="check">Pick Checker</button> to test your own number.</div></section>'+(function(){ if(recIsPub()) return ""; setTimeout(()=>{ try{ ge2Score(); }catch(e){} },50); return ge2Html(g); })(); }
 function gameDetail(g){
   const o=g.odds||{}, ml=o.ml||{}, sp=o.spread||{}, tt=o.total||{}, nv=fairSplit(g), it=impliedTotals(g), W=S.gWin||10;
@@ -11606,6 +11618,12 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.gr-mv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:8px 0 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.gr-mv .gr-mvk{font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.06em}.gr-mv i{font-style:normal;margin-right:4px}.gr-mv b{color:var(--ink)}
+.gr-mv em,.gread .gr-mv em{font:700 13px var(--body)!important;font-style:normal!important;color:var(--muted);letter-spacing:0!important}.gr-mv em.big{color:var(--warn,#f5b942)}
+.gr-v.trk{background:rgba(120,160,255,.12);color:#9db8ff;border:1px solid rgba(120,160,255,.35)}
+.gr-more{margin-top:2px}.gr-mbtn{display:block;width:100%;text-align:left;cursor:pointer;padding:10px 0;background:none;border:0;border-bottom:1px solid var(--line);font:500 12.5px var(--body);color:var(--muted)}
+.gr-mbtn i{font-style:normal;margin-left:4px;display:inline-block;transition:transform .15s}.gr-more:not(.on) .gr-mbody{display:none}.gr-more.on .gr-mbtn i{transform:rotate(180deg)}
 /* the verdict line under the prop already carries the lean, for/against and the result: the read keeps only its reasons */
 #ceSheet .cepd .cerd .cep-verd,#ceSheet .cepd .cerd>.lv{display:none!important}
 #ceSheet .cepd .cerd:not(.cerd-fold) .cerd-h{padding-bottom:8px;border-bottom:1px solid var(--line)}
