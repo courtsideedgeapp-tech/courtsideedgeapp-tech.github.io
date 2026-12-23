@@ -7696,8 +7696,8 @@ function openOthers(){ openCrowd(); let n=0; const put=()=>{ try{ const d0=$("dr
 function openCrowd(){ try{ track("crowd"); }catch(e){}
   openDrawer("📣 Crowd Noise",'<div class="cn"><div class="psub">Listening…</div></div>');
   crowdLoad().then(j=>{ const body=$("drawerBody"); if(!body) return;
-    if(!j||!j.picks){ body.innerHTML='<div class="cn"><div class="note">No crowd scan for tonight yet. It runs around 4:30 PM ET.</div></div>'; return; }
-    if(j.date!==S.date){ body.innerHTML='<div class="cn"><div class="note">The latest crowd scan is for '+esc(fmtDate(j.date))+'. Tonight\'s scan runs around 4:30 PM ET.</div></div>'; return; }
+    if(!j||!j.picks){ body.innerHTML='<div class="cn"><div class="note">No crowd scan for tonight yet. It runs around 12:30 PM ET and again around 4:30 PM ET.</div></div>'; return; }
+    if(j.date!==S.date){ body.innerHTML='<div class="cn"><div class="note">The latest crowd scan is for '+esc(fmtDate(j.date))+'. Tonight\'s scan runs around 12:30 PM ET and again around 4:30 PM ET.</div></div>'; return; }
     S.cnF=S.cnF||"all";
     const draw=()=>{ const F=S.cnF, ord={loud:0,buzz:1,split:2,whisper:3};
       const L=j.picks.slice().sort((a,b)=>(ord[crowdTier(a)]-ord[crowdTier(b)])||(crowdScore(b).forS-crowdScore(a).forS)).filter(p=>F==="all"||(F==="props"?p.kind==="prop":F==="games"?p.kind!=="prop":crowdTier(p)===F));
