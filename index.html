@@ -4983,7 +4983,7 @@ function badgesFor(r){ // r = row from mkRow (+edge optional)
     const prod=!!ob&&ob.parts.some(x=>x.prod), need=measured?0.05:prod?0.04:0.08;
     if(ob && !isOut(p) && (measured||prod||estFreed>=4) && Math.abs(ob.ratio-1)>=need){
       const up=ob.ratio>1, pj=projection(p,r.m), ln=r.line;
-      let t=(up?"Over lean":"Under lean")+": "+ob.name+" "+(ob.parts.length>1?"are":"is")+" out"+(up||ob.est?", so "+(up?"a bigger":"a smaller")+" role is likely for "+p.name+" in "+MKTS[r.m].short+".":". In past games without "+(ob.parts.length>1?"them":"him")+", "+p.name+"'s "+MKTS[r.m].short+" has run lower, even though starters sitting usually means more minutes.");
+      let t=(up?"Over lean":"Under lean")+": "+ob.name+" "+(ob.parts.length>1?"are":"is")+" out"+(up||ob.est?", so "+(up?"a bigger":"a smaller")+" role is likely for "+p.name+" in "+MKTS[r.m].short+".":". In past games without "+(ob.parts.length>1?"them":"him")+", "+p.name+"'s "+MKTS[r.m].short+" has run lower, even though a starter sitting usually frees up playing time.");
       if(ob.est) t+=" Estimated from minutes and position, since there aren't enough games without "+(ob.parts.length>1?"them":"him")+" to measure.";
       if(pj!=null&&ln!=null) t+=" Projection "+fx(pj)+" vs the "+ln+" line"+((pj>ln?"over":"under")===r.side?", which supports this bet.":", which runs against this bet even after the lean.");
       b.push([up?"⬆️":"⬇️",t]);
@@ -10156,6 +10156,12 @@ function cePResearch(d){
       sw.innerHTML=["over","under"].map(sd=>'<button type="button" data-cside="'+esc(p.pid)+'|'+r.m+'|'+sd+'" aria-pressed="'+(r.side===sd)+'">'+(sd==="over"?"Over":"Under")+(r.model===sd?' <small>model</small>':'')+'</button>').join(""); pl.appendChild(sw);
       sw.querySelectorAll("button").forEach(b=>b.addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); const q=b.dataset.cside.split("|"); (S.cSide||(S.cSide={}))[q[0]+"|"+q[1]]=q[2]; S.cepLine=null; S.cepFor=null; cepRe(); })); } }catch(e){}
   try{ cepReadColor(rd,r); }catch(e){}
+  try{ if(rd&&!rd.dataset.fold){ rd.dataset.fold="1"; const h=rd.querySelector(".cerd-h"); if(h){ // the verdict line up top carries the summary; the full read folds away
+      if(S.readOpen==null){ try{ S.readOpen=localStorage.getItem("ce_readopen")==="1"; }catch(_){ S.readOpen=false; } }
+      const n=rd.querySelectorAll(".cerd-w li").length, t=document.createElement("button"); t.type="button"; t.className="cerd-tg"; t.setAttribute("aria-expanded",String(!!S.readOpen));
+      t.innerHTML='<span>'+(S.readOpen?'Hide':'Show')+' the full read'+(n?' · '+n+' reason'+(n>1?'s':''):'')+'</span><i aria-hidden="true">▾</i>'; h.appendChild(t);
+      const set=o=>{ rd.classList.toggle("cerd-fold",!o); t.setAttribute("aria-expanded",String(o)); t.firstChild.textContent=(o?'Hide':'Show')+' the full read'+(n?' · '+n+' reason'+(n>1?'s':''):''); };
+      set(!!S.readOpen); h.addEventListener("click",e=>{ if(e.target.closest("a,.cerd-bd button")) return; S.readOpen=!S.readOpen; try{ localStorage.setItem("ce_readopen",S.readOpen?"1":"0"); }catch(_){} set(S.readOpen); }); } } }catch(e){}
   try{ cepStrip(d,p); }catch(e){ try{ console.error("cepStrip",e); }catch(_){} }
   try{ d.querySelectorAll(".badgerow>*").forEach(x=>x.addEventListener("click",()=>x.classList.toggle("cep-open"))); }catch(e){}
   // binds
@@ -11588,6 +11594,9 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.cerd .cerd-h{cursor:pointer}.cerd.cerd-fold>:not(.cerd-h){display:none!important}.cerd.cerd-fold{gap:0}
+.cerd-tg{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font:600 12px var(--body);cursor:pointer}
+.cerd-tg i{font-style:normal;transition:transform .15s}.cerd-tg[aria-expanded="true"] i{transform:rotate(180deg)}
 .cep-vd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 2px;flex-basis:100%;font-size:13.5px;line-height:1.35;color:var(--muted)}
 .ceh-pl .cep-vd{grid-column:1/-1;grid-row:3}.ceh-pl:has(.cep-vd)>.cep-side,#ceSheet .cepd .ceh-pl:has(.cep-vd)>.cep-side{grid-area:auto!important;grid-column:1/-1!important;grid-row:4!important}
 .cep-vd b{font:700 13.5px/1.35 var(--body)!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)}.cep-vr b{font-size:15px!important}.cep-vd .cep-cg{color:#3fd07a;font-weight:700}.cep-vd .cep-cr{color:#ff6b6b;font-weight:700}.cep-vd i{font-style:normal}
