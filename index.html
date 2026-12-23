@@ -10144,6 +10144,15 @@ function cePResearch(d){
   if(rd) card.insertAdjacentElement("afterend",rd);
   if(acts){ (rd||card).insertAdjacentElement("afterend",acts); acts.querySelectorAll("button").forEach(b=>{ if(/Compare/.test(b.textContent)) b.remove(); }); const rs=[...acts.querySelectorAll("button")].find(b=>/Research/.test(b.textContent)); if(rs) acts.insertBefore(rs,acts.firstChild); }
   if(sum) sum.hidden=true;
+  try{ if(acts&&!acts.dataset.bar){ acts.dataset.bar="1"; // one action bar: Research + Log on top, then small chips (watch this side, check, pin, share); the header Watch row goes
+      const lg=body.querySelector("#dLog"); if(lg){ const box=lg.closest(".cep-acts"); lg.classList.add("primary"); acts.insertBefore(lg,acts.children[1]||null); if(box&&!box.children.length) box.remove(); }
+      const dh=d.querySelector(".dright .dacts"); if(dh){ const sh=dh.querySelector(".dact-sh"); if(sh){ sh.classList.remove("dact-sh"); sh.innerHTML='📸 Share'; acts.appendChild(sh); } dh.remove(); }
+      const all=[...acts.querySelectorAll(":scope > button, :scope > a")], top=all.slice(0,2), rest=all.slice(2);
+      const row=document.createElement("div"); row.className="cep-bar2"; rest.forEach(b=>{ b.classList.remove("primary"); row.appendChild(b); }); acts.appendChild(row); acts.classList.add("cep-bar");
+      row.querySelectorAll("button").forEach(b=>{ const t=(b.textContent||"").trim(); if(/^[☆★]\s*(Over|Under)/i.test(t)){ const on=/^★/.test(t); const sd=t.replace(/^[☆★]\s*/,"").toLowerCase(), lab=o=>{ b.title=(o?"Watching ":"Watch ")+sd; b.innerHTML=o?"★ Watching":"☆ Watch"; b.classList.toggle("on",o); b.setAttribute("aria-pressed",String(o)); }; lab(on);
+          b._lab=lab; if(!window.__cepStarL){ window.__cepStarL=1; document.addEventListener("click",e=>{ const x=e.target&&e.target.closest&&e.target.closest(".cep-bar2 [data-star]"); if(!x||!x._lab) return;
+            setTimeout(()=>{ try{ const a=x.dataset.star.split("|"); x._lab(isWatched(wId(S.date,a[0],a[1],a[3],+a[2]))); }catch(_){} },400); },true); } }
+        else if(/Pick Checker/.test(t)) b.innerHTML="✅ Check"; }); } }catch(e){ try{ console.error("cep bar",e); }catch(_){} }
   try{ if(rd){ const h=rd.querySelector(".cerd-h"), ul=rd.querySelector("ul");
       if(sum){ const t=sum.querySelector(".csum-t"), x=sum.querySelector(".csum-x"), v=document.createElement("div"); v.className="cep-verd "+[...sum.classList].filter(c=>c!=="csum").join(" "); if(t) v.appendChild(t); if(x) v.appendChild(x); if(h) h.insertAdjacentElement("afterend",v); else rd.insertBefore(v,rd.firstChild); }
       const br=d.querySelector(".dwho .badgerow"); if(br&&br.children.length){ const u=ul||rd.appendChild(document.createElement("ul")); if(!ul) u.className="cerd-w";
@@ -11594,6 +11603,10 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.cepd .csum-a.cep-bar,.csum-a.cep-bar{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;margin:12px 0 6px;overflow:visible;position:relative;z-index:2}
+.cepd .csum-a.cep-bar>.btn,.csum-a.cep-bar>.btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:0;flex:none;box-shadow:none}
+.cep-bar .cep-bar2{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cep-bar .cep-bar2>*{min-width:0;width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:4px;justify-content:center;padding:7px 8px!important;font-size:13px!important;white-space:nowrap;margin:0!important}
 .cerd .cerd-h{cursor:pointer}.cerd.cerd-fold>:not(.cerd-h){display:none!important}.cerd.cerd-fold{gap:0}
 .cerd-tg{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font:600 12px var(--body);cursor:pointer}
 .cerd-tg i{font-style:normal;transition:transform .15s}.cerd-tg[aria-expanded="true"] i{transform:rotate(180deg)}
