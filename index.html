@@ -4047,7 +4047,7 @@ function propSignals(p,m,line,side){
     if(bits.length) out.push({k:"min",ic:"⏱",lab:"Minutes",t:Math.max(-1,Math.min(1,toward(t))),txt:bits.join(" · "),short:t>0?"more minutes":t<0?"minutes risk":"steady minutes"}); }
   // 2. who's out
   { let ob=null; try{ ob=outBump(p,m); }catch(e){}
-    if(ob&&Math.abs(ob.ratio-1)>=0.04){ const up=ob.ratio>1; out.push({k:"out",ic:up?"⬆️":"⬇️",lab:"Who's out",t:toward(up?1:-1),txt:ob.name+" out: "+(up?"a bigger":"a smaller")+" role is likely ("+(up?"+":"")+Math.round((ob.ratio-1)*100)+"% "+sh+")"+(ob.est?", estimated":""),short:up?"teammate out boosts him":"teammate news cuts his role"}); }
+    if(ob&&Math.abs(ob.ratio-1)>=0.04){ const up=ob.ratio>1; out.push({k:"out",ic:up?"⬆️":"⬇️",lab:"Who's out",t:toward(up?1:-1),txt:ob.name+" out: "+(up?"a bigger role is likely":(ob.est?"a smaller role is likely":"his numbers have run lower without "+(ob.parts.length>1?"them":"him")))+" ("+(up?"+":"")+Math.round((ob.ratio-1)*100)+"% "+sh+")"+(ob.est?", estimated":""),short:up?"teammate out boosts him":ob.est?"teammate news cuts his role":"lower numbers without his teammate"+(ob.parts.length>1?"s":"")}); }
     else out.push({k:"out",ic:"👥",lab:"Who's out",t:0,txt:"No teammate absences that change his role.",short:""}); }
   // 3. matchup
   { const dv=dvpFor(p.opp,p.pos,m); if(dv){ const tg=dvpTag(dv), t=tg.cls==="p-good"?1:tg.cls==="p-bad"?-1:0;
@@ -4983,7 +4983,7 @@ function badgesFor(r){ // r = row from mkRow (+edge optional)
     const prod=!!ob&&ob.parts.some(x=>x.prod), need=measured?0.05:prod?0.04:0.08;
     if(ob && !isOut(p) && (measured||prod||estFreed>=4) && Math.abs(ob.ratio-1)>=need){
       const up=ob.ratio>1, pj=projection(p,r.m), ln=r.line;
-      let t=(up?"Over lean":"Under lean")+": "+ob.name+" "+(ob.parts.length>1?"are":"is")+" out, so "+(up?"a bigger":"a smaller")+" role is likely for "+p.name+" in "+MKTS[r.m].short+".";
+      let t=(up?"Over lean":"Under lean")+": "+ob.name+" "+(ob.parts.length>1?"are":"is")+" out"+(up||ob.est?", so "+(up?"a bigger":"a smaller")+" role is likely for "+p.name+" in "+MKTS[r.m].short+".":". In past games without "+(ob.parts.length>1?"them":"him")+", "+p.name+"'s "+MKTS[r.m].short+" has run lower, even though starters sitting usually means more minutes.");
       if(ob.est) t+=" Estimated from minutes and position, since there aren't enough games without "+(ob.parts.length>1?"them":"him")+" to measure.";
       if(pj!=null&&ln!=null) t+=" Projection "+fx(pj)+" vs the "+ln+" line"+((pj>ln?"over":"under")===r.side?", which supports this bet.":", which runs against this bet even after the lean.");
       b.push([up?"⬆️":"⬇️",t]);
@@ -9970,9 +9970,14 @@ function cePR(p,m,line){
   const odds=bp&&bp.odds!=null?+bp.odds:null, need=odds!=null?impl(odds):null;
   return {p,pid:p.pid,name:p.name,m,line:+line,side,model,est,odds,book:bp&&bp.book||"",edge:need!=null&&est!=null?est-need:null};
 }
+function cePVerdict(r){ if(!r||!r.p||!r.line||MKTS[r.m].yes) return ""; let sig=[],v=null,L=null; try{ sig=propSignals(r.p,r.m,r.line,r.side); v=signalVerdict(sig); }catch(e){} try{ L=liveProp(r.p,r.m,r.line,r.side); }catch(e){}
+  const res=L&&(L.res==="hit"||L.res==="miss"||L.res==="void")?'<span class="cep-vr '+L.res+'">'+(L.res==="hit"?"✅ Hit ":L.res==="miss"?"❌ Miss ":"Did not play")+(L.res!=="void"?'<b>'+fx(L.v,0)+'</b> / '+r.line:'')+'</span>':L&&L.res==="live"?'<span class="cep-vr live">● '+fx(L.v,0)+' / '+r.line+'</span>':'';
+  if(!v) return res?'<div class="cep-vd">'+res+'</div>':"";
+  const pro=sig.filter(x=>x.t>0&&x.short).map(x=>x.short).slice(0,2), con=sig.filter(x=>x.t<0&&x.short).map(x=>x.short).slice(0,1);
+  return '<div class="cep-vd '+v.cls+'">'+res+'<span class="cep-vt"><b>'+(r.side==="under"?"⬇️ ":"⬆️ ")+esc(v.lab)+' '+r.side+'</b> · <span class="cep-cg">'+v.pos+' for</span>, <span class="cep-cr">'+v.neg+' against</span>'+(pro.length?' · '+esc(pro.join(", ")):'')+(con.length?' · <i>but '+esc(con[0])+'</i>':'')+'</span></div>'; }
 function cePHero(r){
   const est=r.est, ed=r.edge, fair=est!=null&&est>0&&est<1?am(probToAm(est)):"—";
-  return '<div class="ceh-pl cep-pl"><div class="ceh-big"><strong>'+(est!=null?Math.round(est*100):'—')+'</strong><sup>%</sup></div><div class="ceh-pt"><b>'+(r.side==="under"?"Under ":"Over ")+r.line+' '+esc(MKTS[r.m].short)+'</b>'+gradeB(est)+'<small>our lean · fair '+fair+(r.odds!=null?' · '+esc(r.book||"book")+' '+am(r.odds):'')+(ed!=null?' · <b class="ceh-ed'+(ed>=0.02?' ok':ed<=-0.02?' no':'')+'">'+(ed>0?'+':'')+Math.round(ed*100)+'% edge</b>':'')+'</small></div></div>';
+  return '<div class="ceh-pl cep-pl"><div class="ceh-big"><strong>'+(est!=null?Math.round(est*100):'—')+'</strong><sup>%</sup></div><div class="ceh-pt"><b>'+(r.side==="under"?"Under ":"Over ")+r.line+' '+esc(MKTS[r.m].short)+'</b>'+gradeB(est)+'<small>our lean · fair '+fair+(r.odds!=null?' · '+esc(r.book||"book")+' '+am(r.odds):'')+(ed!=null?' · <b class="ceh-ed'+(ed>=0.02?' ok':ed<=-0.02?' no':'')+'">'+(ed>0?'+':'')+Math.round(ed*100)+'% edge</b>':'')+'</small>'+cePVerdict(r)+'</div></div>';
 }
 function cePTabs(d){
   const wrap=d.querySelector(".cep-folds"); if(!wrap||wrap.dataset.tabs) return; const F=[...wrap.querySelectorAll(":scope > details.cpf")]; if(!F.length) return; wrap.dataset.tabs="1";
@@ -11583,6 +11588,11 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.cep-vd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 2px;flex-basis:100%;font-size:13.5px;line-height:1.35;color:var(--muted)}
+.ceh-pl .cep-vd{grid-column:1/-1;grid-row:3}.ceh-pl:has(.cep-vd)>.cep-side,#ceSheet .cepd .ceh-pl:has(.cep-vd)>.cep-side{grid-area:auto!important;grid-column:1/-1!important;grid-row:4!important}
+.cep-vd b{font:700 13.5px/1.35 var(--body)!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)}.cep-vr b{font-size:15px!important}.cep-vd .cep-cg{color:#3fd07a;font-weight:700}.cep-vd .cep-cr{color:#ff6b6b;font-weight:700}.cep-vd i{font-style:normal}
+.cep-vr{display:inline-flex;gap:4px;align-items:baseline;padding:4px 9px;border-radius:7px;font:700 13px var(--body);border:1px solid var(--line);color:var(--ink)}
+.cep-vr.hit{background:rgba(63,208,122,.14);border-color:rgba(63,208,122,.5)}.cep-vr.miss{background:rgba(255,107,107,.12);border-color:rgba(255,107,107,.45)}.cep-vr.live{color:var(--muted)}
 /* Heat Check: the prop is the hero line, grade chip over percentage */
 .slc-p.slc-hp{grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-areas:"n l g" "n b s"!important;gap:3px 12px;padding:10px 12px}
 .slc-hp small{grid-area:l;font:600 12px/1.1 var(--display)!important;letter-spacing:.06em;text-transform:uppercase;opacity:.72!important}
