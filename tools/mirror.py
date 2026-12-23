@@ -154,6 +154,22 @@ def build(docs, assets, repo, date):
         write_if_changed(os.path.join(out, "record.json"), recs, changed)
     else:
         notes.append("record has only %d nights; not replaced" % len(recs))
+    # Point-in-time archive of the NBA.com player snapshot (for honest backtests of tracking stats):
+    # one file per pull day, data/trk-hist/<Toronto date of "at">.json, written once and never changed.
+    try:
+        t = load(os.path.join(out, "tracking.json"))
+        if isinstance(t, dict) and t.get("at") and t.get("cur"):
+            import datetime as _dt
+            from zoneinfo import ZoneInfo
+            d = _dt.datetime.fromisoformat(t["at"].replace("Z", "+00:00")).astimezone(ZoneInfo("America/Toronto")).strftime("%Y-%m-%d")
+            hp = os.path.join(out, "trk-hist", d + ".json")
+            if not os.path.exists(hp):
+                os.makedirs(os.path.dirname(hp), exist_ok=True)
+                with open(hp, "w") as f:
+                    json.dump({"at": t["at"], "F": t.get("F"), "cur": t["cur"], "l5": t.get("l5"), "teams": t.get("teams"), "names": t.get("names")}, f, separators=(",", ":"))
+                changed.append("trk-hist/" + d + ".json")
+    except Exception as e:
+        notes.append("trk-hist: " + str(e)[:80])
     print(json.dumps({"ok": True, "date": date, "changed": changed, "notes": notes}))
 
 
