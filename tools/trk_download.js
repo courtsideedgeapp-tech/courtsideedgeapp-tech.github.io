@@ -1,0 +1,1 @@
+(()=>{if(!window.__ceD)return 'no data';const b=atob(window.__ceD),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:'application/gzip'}));a.download='__NAME__';document.body.appendChild(a);a.click();return u.length})()

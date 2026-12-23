@@ -1,0 +1,24 @@
+window.__ceS='running';window.__ceE=null;window.__ceD=null;(async()=>{const SINCE='__SINCE__';const now=new Date(),y=now.getFullYear(),mo=now.getMonth()+1,sy=mo>=8?y:y-1,cur=sy+'-'+String(sy+1).slice(2),prev=(sy-1)+'-'+String(sy).slice(2);
+const J=async u=>{for(let t=0;t<3;t++){try{const r=await fetch('https://stats.nba.com/stats/'+u,{signal:AbortSignal.timeout(25000)});if(r.ok)return await r.json();}catch(e){}await new Promise(z=>setTimeout(z,3000));}throw new Error('fetch failed: '+u.slice(0,60));};
+const rows=x=>{const s=x.resultSets?x.resultSets[0]:x.resultSet;return s.rowSet.map(r=>Object.fromEntries(s.headers.map((h,i)=>[h,r[i]])));};
+const r2=x=>x==null?null:Math.round(x*100)/100,r1=x=>Math.round(x*10)/10;
+const F=["tm","gp","min","ast","pa","pm","reb","oreb","dreb","rc","oc","dc","rcp"],names={},tmap={},sets={};
+const base='leaguedashptstats?LeagueID=00&Month=0&OpponentTeamID=0&PORound=0&PerMode=PerGame&PlayerOrTeam=Player&SeasonType=Regular%20Season&TeamID=0&Season='+cur;
+for(const [k,n] of [['cur',0],['l5',5]]){const pa=rows(await J(base+'&PtMeasureType=Passing&LastNGames='+n)),rb=rows(await J(base+'&PtMeasureType=Rebounding&LastNGames='+n)),mm={};
+pa.forEach(r=>{tmap[r.TEAM_ID]=r.TEAM_ABBREVIATION;mm[r.PLAYER_ID]={n:r.PLAYER_NAME,tm:r.TEAM_ABBREVIATION,gp:r.GP,min:r.MIN,ast:r.AST,pa:r.POTENTIAL_AST,pm:r.PASSES_MADE};});
+rb.forEach(r=>{const o=mm[r.PLAYER_ID]||(mm[r.PLAYER_ID]={n:r.PLAYER_NAME,tm:r.TEAM_ABBREVIATION,gp:r.GP,min:r.MIN});Object.assign(o,{reb:r.REB,oreb:r.OREB,dreb:r.DREB,rc:r.REB_CHANCES,oc:r.OREB_CHANCES,dc:r.DREB_CHANCES,rcp:r.REB_CHANCE_PCT});});sets[k]=mm;}
+const pack=(mm,keep)=>{const o={};for(const id in mm){if(keep&&!keep[id])continue;const x=mm[id];names[id]=x.n;o[id]=F.map(f=>{const v=x[f];return typeof v==='number'&&!Number.isInteger(v)?r2(v):(v??null);});}return o;};
+const c=pack(sets.cur),l5=pack(sets.l5,c);
+const teams={};rows(await J('leaguedashteamstats?LastNGames=0&LeagueID=00&MeasureType=Advanced&Month=0&OpponentTeamID=0&PORound=0&PaceAdjust=N&PerMode=PerGame&Period=0&PlusMinus=N&Rank=N&Season='+cur+'&SeasonType=Regular%20Season&TeamID=0')).forEach(o=>{const ab=tmap[o.TEAM_ID];if(!ab)return;teams[ab]={gp:o.GP,pace:r2(o.PACE),ortg:r2(o.OFF_RATING),drtg:r2(o.DEF_RATING),net:r2(o.NET_RATING),pr:o.PACE_RANK,or:o.OFF_RATING_RANK,dr:o.DEF_RATING_RANK,orb:o.OREB_PCT,drb:o.DREB_PCT,ast:o.AST_PCT};});
+const types=['Isolation','Transition','PRBallHandler','PRRollman','Postup','Spotup','Handoff','Cut','OffScreen','OffRebound','Misc'],pt={T:{},D:{},P:{}};
+const SJ=[];for(const ty of types){for(const [k,po,tg] of [['T','T','offensive'],['D','T','defensive'],['P','P','offensive']]){SJ.push((async()=>{
+ rows(await J('synergyplaytypes?LeagueID=00&PerMode=PerGame&PlayType='+ty+'&PlayerOrTeam='+po+'&SeasonType=Regular%20Season&SeasonYear='+cur+'&TypeGrouping='+tg)).forEach(r=>{const key=po==='T'?r.TEAM_ABBREVIATION:String(r.PLAYER_ID);(pt[k][key]||(pt[k][key]={}))[ty]=[r.POSS_PCT,r.PPP,r.PERCENTILE,r.POSS];});})());}}await Promise.all(SJ);
+const gl=rows(await J('playergamelogs?LeagueID=00&Season='+cur+'&SeasonType=Regular%20Season&MeasureType=Base&PerMode=Totals'));
+const agg={},G=[],gn={};gl.forEach(r=>{const id=String(r.PLAYER_ID),d=r.GAME_DATE.slice(0,10);gn[id]=r.PLAYER_NAME;const a=agg[id]||(agg[id]=[0,0,0,0,0,0]);a[0]++;a[1]+=r.MIN;a[2]+=r.PTS;a[3]+=r.REB;a[4]+=r.AST;a[5]+=r.FG3M;
+ if(d>=SINCE&&r.MIN>=12)G.push([r.PLAYER_ID,r.MATCHUP.slice(-3),d,r1(r.MIN),r.PTS,r.REB,r.AST,r.FG3M]);});
+const avg={};for(const id in agg){const a=agg[id];avg[id]=[a[0],...a.slice(1).map(v=>r2(v/a[0]))];}
+const Q=[];for(const p of [1,2,3,4]){rows(await J('playergamelogs?LeagueID=00&Season='+cur+'&SeasonType=Regular%20Season&MeasureType=Base&PerMode=Totals&Period='+p+'&DateFrom='+SINCE.slice(5,7)+'/'+SINCE.slice(8,10)+'/'+SINCE.slice(0,4))).forEach(r=>Q.push([r.PLAYER_ID,r.GAME_DATE.slice(0,10),p,r1(r.MIN),r.PTS]));}
+const pos={};rows(await J('playerindex?LeagueID=00&Season='+cur+'&Historical=0&Active=1')).forEach(r=>{if(r.POSITION)pos[r.PERSON_ID]=r.POSITION[0];});
+const D={v:'d1',at:now.toISOString(),season:cur,since:SINCE,F,cur:c,l5,names,teams,pt,avg,gn,G,Q,pos};
+const txt=JSON.stringify(D);const cs=new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));window.__ceD=btoa(bin);
+return {players:Object.keys(c).length,teams:Object.keys(teams).length,ptP:Object.keys(pt.P).length,games:G.length,quarters:Q.length,logs:gl.length,bytes:txt.length,b64:window.__ceD.length,chunks:Math.ceil(window.__ceD.length/40000)};})().then(r=>{window.__ceS=JSON.stringify(r)}).catch(e=>{window.__ceS='error: '+e.message});'started'
