@@ -9971,7 +9971,7 @@ function cePR(p,m,line){
   return {p,pid:p.pid,name:p.name,m,line:+line,side,model,est,odds,book:bp&&bp.book||"",edge:need!=null&&est!=null?est-need:null};
 }
 function cePVerdict(r){ if(!r||!r.p||!r.line||MKTS[r.m].yes) return ""; let sig=[],v=null,L=null; try{ sig=propSignals(r.p,r.m,r.line,r.side); v=signalVerdict(sig); }catch(e){} try{ L=liveProp(r.p,r.m,r.line,r.side); }catch(e){}
-  const res=L&&(L.res==="hit"||L.res==="miss"||L.res==="void")?'<span class="cep-vr '+L.res+'">'+(L.res==="hit"?"✅ Hit ":L.res==="miss"?"❌ Miss ":"Did not play")+(L.res!=="void"?'<b>'+fx(L.v,0)+'</b> / '+r.line:'')+'</span>':L&&L.res==="live"?'<span class="cep-vr live">● '+fx(L.v,0)+' / '+r.line+'</span>':'';
+  const res=L&&(L.res==="hit"||L.res==="miss"||L.res==="void")?'<span class="cep-vres '+L.res+'">'+(L.res==="hit"?"✅ Hit ":L.res==="miss"?"❌ Miss ":"Did not play")+(L.res!=="void"?'<b>'+fx(L.v,0)+'</b> / '+r.line:'')+'</span>':L&&L.res==="live"?'<span class="cep-vres live">● '+fx(L.v,0)+' / '+r.line+'</span>':'';
   if(!v) return res?'<div class="cep-vd">'+res+'</div>':"";
   const pro=sig.filter(x=>x.t>0&&x.short).map(x=>x.short).slice(0,2), con=sig.filter(x=>x.t<0&&x.short).map(x=>x.short).slice(0,1);
   return '<div class="cep-vd '+v.cls+'">'+res+'<span class="cep-vt"><b>'+(r.side==="under"?"⬇️ ":"⬆️ ")+esc(v.lab)+' '+r.side+'</b> · <span class="cep-cg">'+v.pos+' for</span>, <span class="cep-cr">'+v.neg+' against</span>'+(pro.length?' · '+esc(pro.join(", ")):'')+(con.length?' · <i>but '+esc(con[0])+'</i>':'')+'</span></div>'; }
@@ -10073,6 +10073,9 @@ function cepSync(root,r,L,qs){ if(!root||!r) return; const t=root.querySelector(
 function cepStatLabels(root){ const st=root.querySelectorAll(".statgrid .stat"); if(st.length<6) return; 
   const t=i=>(st[i].querySelector(":scope>span")||{}).textContent||"", num=(x,re)=>{ const m=x.match(re); return m?m[1]:""; }, set=(i,h)=>{ const sp=st[i].querySelector(":scope>span"); if(sp) sp.textContent=h; };
   const md=num(t(2),/median\s*([\d.]+)/), mn=num(t(3),/([\d.]+)\s*min/), g1=num(t(4),/(\d+)\s*g/), g2=num(t(5),/(\d+)\s*g/);
+  try{ const g=st[0].parentElement; g.classList.add("cep-row"); // one row of four: short labels, detail underneath
+    const lab=(i,a,b)=>{ const sp=st[i].querySelector(":scope>span"); if(sp) sp.innerHTML='<em>'+a+'</em>'+(b?'<small>'+b+'</small>':''); };
+    lab(2,"Avg",md?"med "+md:""); lab(3,"Proj",mn?mn+" min":""); lab(4,"This szn",g1?g1+" g":""); lab(5,"Last szn",g2?g2+" g":""); }catch(e){}
   try{ const ln=parseFloat((document.querySelector(".cepd .chart .lineh span")||{}).textContent); [2,4].forEach(i=>{ const b=st[i].querySelector("b"), v=b?parseFloat(b.textContent):NaN; if(!isNaN(v)&&!isNaN(ln)&&b) b.classList.add(v>ln?"cep-vg":v<ln?"cep-vr":"cep-vn"); }); }catch(e){}
   }
 function cepRe(){ const sb=document.querySelector("#ceSheet .ce-sbody"), st=sb?sb.scrollTop:0; renderDetailOnly(); if(sb){ const back=()=>{ const b=document.querySelector("#ceSheet .ce-sbody"); if(!b) return; if(Math.abs(b.scrollTop-st)>2) b.scrollTop=st; if(b._cepF) b._cepF(); }; back(); setTimeout(back,0); setTimeout(back,60); setTimeout(back,200); } }
@@ -11603,6 +11606,13 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+#ceSheet .cepd .statgrid.cep-row{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#ceSheet .cepd .statgrid.cep-row .stat{padding:8px 6px!important;align-items:center!important;text-align:center!important;min-width:0}
+#ceSheet .cepd .statgrid.cep-row .stat b{font:400 21px/1 var(--display)!important;white-space:nowrap}
+#ceSheet .cepd .statgrid.cep-row .stat b span{font-size:10px!important;margin-left:2px!important}
+#ceSheet .cepd .statgrid.cep-row .stat>span{display:flex!important;flex-direction:column;align-items:center;gap:1px;margin-top:4px!important;font:500 10.5px/1.2 var(--body)!important}
+#ceSheet .cepd .statgrid.cep-row .stat>span em{font-style:normal;font-weight:700;color:var(--ink);opacity:.85;white-space:nowrap}
+#ceSheet .cepd .statgrid.cep-row .stat>span small{font-size:10px;color:var(--muted);white-space:nowrap}
 .cepd .csum-a.cep-bar,.csum-a.cep-bar{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;margin:12px 0 6px;overflow:visible;position:relative;z-index:2}
 .cepd .csum-a.cep-bar>.btn,.csum-a.cep-bar>.btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:0;flex:none;box-shadow:none}
 .cep-bar .cep-bar2{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -11612,9 +11622,9 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .cerd-tg i{font-style:normal;transition:transform .15s}.cerd-tg[aria-expanded="true"] i{transform:rotate(180deg)}
 .cep-vd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 2px;flex-basis:100%;font-size:13.5px;line-height:1.35;color:var(--muted)}
 .ceh-pl .cep-vd{grid-column:1/-1;grid-row:3}.ceh-pl:has(.cep-vd)>.cep-side,#ceSheet .cepd .ceh-pl:has(.cep-vd)>.cep-side{grid-area:auto!important;grid-column:1/-1!important;grid-row:4!important}
-.cep-vd b{font:700 13.5px/1.35 var(--body)!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)}.cep-vr b{font-size:15px!important}.cep-vd .cep-cg{color:#3fd07a;font-weight:700}.cep-vd .cep-cr{color:#ff6b6b;font-weight:700}.cep-vd i{font-style:normal}
-.cep-vr{display:inline-flex;gap:4px;align-items:baseline;padding:4px 9px;border-radius:7px;font:700 13px var(--body);border:1px solid var(--line);color:var(--ink)}
-.cep-vr.hit{background:rgba(63,208,122,.14);border-color:rgba(63,208,122,.5)}.cep-vr.miss{background:rgba(255,107,107,.12);border-color:rgba(255,107,107,.45)}.cep-vr.live{color:var(--muted)}
+.cep-vd b{font:700 13.5px/1.35 var(--body)!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)}.cep-vres b{font-size:15px!important}.cep-vd .cep-cg{color:#3fd07a;font-weight:700}.cep-vd .cep-cr{color:#ff6b6b;font-weight:700}.cep-vd i{font-style:normal}
+.cep-vres{display:inline-flex;gap:4px;align-items:baseline;padding:4px 9px;border-radius:7px;font:700 13px var(--body);border:1px solid var(--line);color:var(--ink)}
+.cep-vres.hit{background:rgba(63,208,122,.14);border-color:rgba(63,208,122,.5)}.cep-vres.miss{background:rgba(255,107,107,.12);border-color:rgba(255,107,107,.45)}.cep-vres.live{color:var(--muted)}
 /* Heat Check: the prop is the hero line, grade chip over percentage */
 .slc-p.slc-hp{grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-areas:"n l g" "n b s"!important;gap:3px 12px;padding:10px 12px}
 .slc-hp small{grid-area:l;font:600 12px/1.1 var(--display)!important;letter-spacing:.06em;text-transform:uppercase;opacity:.72!important}
