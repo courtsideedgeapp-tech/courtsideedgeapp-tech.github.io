@@ -5351,7 +5351,11 @@ function gameReadHtml(g){ // market-anchored read: the posted line is the baseli
     (function(){ const mv=[]; const hs=o.spread&&o.spread.home; if(hs&&hs.open!=null&&hs.line!=null){ const a=+hs.open,b=+hs.line, fv=v=>v<0?g.home.abbr+" "+v:v>0?g.away.abbr+" "+(-v):"pick'em"; mv.push('<span><i>Spread</i> '+esc(fv(a))+' → <b>'+esc(fv(b))+'</b>'+(a===b?'':' <em class="'+(Math.abs(b-a)>=2?'big':'')+'">'+f1(Math.abs(b-a))+' toward '+esc(b>a?g.away.abbr:g.home.abbr)+'</em>')+'</span>'); }
       const t=o.total; if(t&&t.open!=null&&t.line!=null){ const a=+t.open,b=+t.line; mv.push('<span><i>Total</i> '+a+' → <b>'+b+'</b>'+(a===b?'':' <em class="'+(Math.abs(b-a)>=2?'big':'')+'">'+(b>a?'▲ ':'▼ ')+f1(Math.abs(b-a))+'</em>')+'</span>'); }
       return mv.length?'<div class="gr-mv"><span class="gr-mvk">Since open</span>'+mv.join("")+'</div>':""; })()+
-    rows.map(r=>'<div class="gr-r"><span class="gr-k">'+r.k+'</span><b>'+esc(r.head)+'</b><span class="gr-v '+r.cls+'">'+esc(r.tag)+'</span><span class="gr-n">'+esc(r.n)+'</span></div>').join("")+luTxt+
+    rows.map(r=>{ // colour by what the read says: over green, under blue, a team side in its team colour, on the line grey
+      let c=r.cls, st=""; const t=String(r.tag||"");
+      if(/^Ours:/.test(t)){ if(/on the line/i.test(t)) c="gc-flat"; else if(/\bover\b/i.test(t)) c="gc-ov"; else if(/\bunder\b/i.test(t)) c="gc-un"; else { const ab=t.replace(/^Ours:\s*/,"").split(" ")[0]; c="gc-side"; st=' style="--tc:'+(TEAM_COL[ab]||"#5b6b8c")+'"'; } }
+      else if(r.cls==="yes") c="gc-lean"+(/under/i.test(r.head)?" un":" ov"); else if(r.cls==="mixed") c="gc-warn";
+      return '<div class="gr-r"><span class="gr-k">'+r.k+'</span><b>'+esc(r.head)+'</b><span class="gr-v '+c+'"'+st+'>'+esc(t)+'</span><span class="gr-n">'+esc(r.n)+'</span></div>'; }).join("")+luTxt+
     (ctx.length?'<div class="psub" style="margin-top:6px">'+esc(ctx.join(" · "))+'</div>':'')+
     ''+(recIsPub()?'<div class="psub" style="margin-top:8px">A lean is a second opinion, not a pick. Tracked calls are our number against the line, logged every night; they become leans only after they earn it (53%+ over 150 calls).</div>':'<div class="gr-test"><b>How reliable is this?</b> Tested on 285 games (Oct 31–Dec 13). <b class="gr-tb">Totals</b> Siding with a 2+ pt line move went 87-66 (57%) through Dec 19. It held up through mid-December; the newest week went 3-5 on just 8 games. Our strongest signal, but not yet proven. <b class="gr-tb">1st half · 1st quarter · team totals</b> Tested on 75 games and found no reliable signal yet, so no calls. Team totals track the spread and total closely. <b class="gr-tb">Spreads</b> The posted line was closer to the final margin than our number (10.8 vs 11.3 pts off per game). Leans of 3+ pts went 86-77 (53%), barely above break-even, so spreads and moneylines are info only. <b class="gr-tb">Early in the day</b> Our number predicts which way the line moves (58% of the time when 2+ pts off the opener), so a lean is worth more before the line moves. Treat every lean as a second opinion, not a pick.</div>')+''+
     '<div class="psub" style="margin-top:6px">Paste any side into the <button class="linkbtn" data-tool="check">Pick Checker</button> to test your own number.</div></section>'+(function(){ if(recIsPub()) return ""; setTimeout(()=>{ try{ ge2Score(); }catch(e){} },50); return ge2Html(g); })(); }
@@ -11619,6 +11623,14 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+.gread .gr-v.gc-ov{background:rgba(23,122,69,.22);color:#7fdca5;border:1px solid rgba(46,160,96,.55)}
+.gread .gr-v.gc-un{background:rgba(31,79,184,.25);color:#a9c4ff;border:1px solid rgba(80,125,230,.6)}
+.gread .gr-v.gc-side{background:color-mix(in srgb,var(--tc) 30%,transparent);color:#fff;border:1px solid color-mix(in srgb,var(--tc) 75%,#fff 10%)}
+.gread .gr-v.gc-flat{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.gread .gr-v.gc-lean{color:#fff;border:0}.gread .gr-v.gc-lean.ov{background:#177a45}.gread .gr-v.gc-lean.un{background:#1f4fb8}
+.gread .gr-v.gc-warn{background:rgba(245,185,66,.16);color:#f5b942;border:1px solid rgba(245,185,66,.5)}
+.gread .gr-v[class*="gc-"]{padding:4px 9px;border-radius:7px;white-space:nowrap}
+html[data-theme="light"] .gread .gr-v.gc-ov{color:#136a3b}html[data-theme="light"] .gread .gr-v.gc-un{color:#1a3f94}html[data-theme="light"] .gread .gr-v.gc-side{color:#111}
 .gr-mv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:8px 0 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
 .gr-mv .gr-mvk{font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.06em}.gr-mv i{font-style:normal;margin-right:4px}.gr-mv b{color:var(--ink)}
 .gr-mv em,.gread .gr-mv em{font:700 13px var(--body)!important;font-style:normal!important;color:var(--muted);letter-spacing:0!important}.gr-mv em.big{color:var(--warn,#f5b942)}
