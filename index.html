@@ -7066,7 +7066,7 @@ function liveStat(p){ const L=liveFor(); return L&&L.players?L.players[p.pid]||n
 function anyLive(){ const L=liveFor(); return !!(L&&L.games&&Object.values(L.games).some(g=>g.state==="in")); }
 function anyStarted(){ const L=liveFor(); return !!(L&&L.games&&Object.values(L.games).some(g=>g.state!=="pre")); }
 function clockTxt(g){ if(!g) return ""; if(g.final) return "Final"+(g.period>4?"/OT":""); if(g.state==="pre") return ""; if(/half/i.test(g.detail||"")) return "Half"; if(/end/i.test(g.detail||"")) return g.detail; return (g.period>4?"OT":"Q"+g.period)+" "+(g.clock||""); }
-function liveAgo(){ const L=liveFor(); if(!L||!L.updatedAt) return ""; return new Date(L.updatedAt).toLocaleTimeString("en-US",{timeZone:"America/Toronto",hour:"numeric",minute:"2-digit"}); }
+function liveAgo(){ const L=liveFor(); if(!L||!(L.updatedAt||L.rtBoxAt)) return ""; return new Date([L.updatedAt,L.rtBoxAt].filter(Boolean).sort().pop()).toLocaleTimeString("en-US",{timeZone:"America/Toronto",hour:"numeric",minute:"2-digit"}); }
 function liveProp(p,m,line,side){
   const g=liveGame(p.gameId); if(!g||g.state==="pre") return null;
   const st=liveStat(p); const dnp=!!(st&&st.dnp); const v=st&&!dnp?MKTS[m].f(st):0; const over=side!=="under";
@@ -7133,10 +7133,27 @@ function rtGame(ev){ const c=(ev.competitions||[{}])[0]||{}, st=c.status||ev.sta
   return o; }
 const RT_RANK={pre:0,in:1,post:2};
 function rtMerge(){ const R=S._rt; if(!R||!S.live||S.live.date!==R.date) return false; let ch=false; S.live.games=S.live.games||{};
+  try{ const B=S._rtRows||{}; for(const gid in B){ if(B[gid].at>(S.live.updatedAt?new Date(S.live.updatedAt).toISOString():'0')&&!(S.live.rtBoxAt&&S.live.rtBoxAt>=B[gid].at)){ S.live.players=S.live.players||{}; Object.assign(S.live.players,B[gid].rows); S.live.rtBoxAt=B[gid].at; ch=true; } } }catch(e){}
   for(const id in R.games){ const n=R.games[id], o=S.live.games[id];
     const newer=!o||(RT_RANK[n.state]||0)>(RT_RANK[o.state]||0)||(n.state===o.state&&((+n.period||0)>(+o.period||0)||((n.away&&n.away.score||0)+(n.home&&n.home.score||0))>((o.away&&o.away.score||0)+(o.home&&o.home.score||0))||((+n.period||0)===(+o.period||0)&&n.clock!==o.clock)));
     if(newer&&(!o||JSON.stringify(o)!==JSON.stringify(n))){ const rtOnly=!!n.final&&!(o&&o.final&&!o.rtOnly); S.live.games[id]=Object.assign({},o||{},n,{rtOnly}); ch=true; } }
   if(ch&&R.games&&Object.keys(S.live.games).length) S.live.allFinal=Object.values(S.live.games).every(g=>g.final&&!g.rtOnly);
+  return ch; }
+// live box scores: the saved stats come every 30 min (public copy: hourly), so the clock (polled above) ran ahead of the numbers.
+// While a game is on, read its ESPN box score in the browser too and replace that game's player rows.
+function rtBoxRows(j,gid){ const out={}; for(const t of ((j.boxscore||{}).players)||[]){ const ab=((t.team||{}).abbreviation)||""; const tm=RT_AB[ab]||ab; const st=(t.statistics||[])[0]; if(!st) continue;
+    const K=(st.labels||st.names||[]).map(x=>String(x).toUpperCase()), ix=k=>K.indexOf(k);
+    for(const a of st.athletes||[]){ const id=String(((a.athlete)||{}).id||""); if(!id) continue; const v=a.stats||[]; const n=k=>{ const i=ix(k); const x=i<0?null:v[i]; return x==null||x===""||x==="--"?0:(+String(x).split("-")[0]||0); };
+      const dnp=!!a.didNotPlay||(!v.length&&!a.active); const nm=((a.athlete||{}).shortName)||((a.athlete||{}).displayName)||"";
+      out[id]=dnp?{tm,nm,gid,dnp:true}:{tm,nm,gid,min:n("MIN"),pts:n("PTS"),reb:n("REB"),ast:n("AST"),fg3m:n("3PT"),stl:n("STL"),blk:n("BLK"),tov:n("TO"),pf:n("PF"),on:!!a.active,st:!!a.starter}; } }
+  return out; }
+async function rtBox(){ const L=S.live; if(!L||L.date!==S.date||document.hidden) return false; const now=Date.now(); S._rtBoxT=S._rtBoxT||{}; let ch=false;
+  const ids=Object.values(L.games||{}).filter(g=>g.state==="in"||(g.final&&g.rtOnly&&!S._rtBoxT["f"+g.id])).map(g=>g.id);
+  for(const gid of ids){ if(now-(S._rtBoxT[gid]||0)<55000) continue; S._rtBoxT[gid]=now;
+    try{ const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="+gid,{cache:"no-store"}); if(!r.ok) continue; const rows=rtBoxRows(await r.json(),gid);
+      if(!Object.keys(rows).length) continue; L.players=L.players||{};
+      for(const id in L.players){ if(L.players[id]&&L.players[id].gid===gid&&!rows[id]) delete L.players[id]; }
+      Object.assign(L.players,rows); L.rtBoxAt=new Date().toISOString(); (S._rtRows=S._rtRows||{})[gid]={at:L.rtBoxAt,rows}; ch=true; if(L.games[gid]&&L.games[gid].final) S._rtBoxT["f"+gid]=1; }catch(e){} }
   return ch; }
 let rtBusy=false;
 async function rtPoll(){
@@ -7150,7 +7167,7 @@ async function rtPoll(){
     if(!Object.keys(games).length) return;
     S._rt={date:S.date,games,at:new Date().toISOString()};
     if(!S.live||S.live.date!==S.date) S.live={date:S.date,games:{},players:{},updatedAt:null};
-    if(rtMerge()) onLive();
+    let c1=rtMerge(), c2=false; try{ c2=await rtBox(); }catch(e){} if(c1||c2) onLive();
   }catch(e){} finally{ rtBusy=false; } }
 function onLive(){ try{ if(S._stA) setStatus(S._stA[0],S._stA[1]); }catch(e){} try{ rtMerge(); }catch(e){}
   // live scores arrive every minute or so; never rebuild the page under a thumb, behind an open sheet, or while the tab is hidden: wait, then redraw once
