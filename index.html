@@ -11606,6 +11606,10 @@ html[data-theme="light"] .cnx-r{background:linear-gradient(105deg,color-mix(in s
 .sq-p .sq-ev{flex:none;font:600 11.5px/1 'JetBrains Mono',monospace;font-style:normal;color:#86efac}
 .sq-c .pc.up{color:#5eead4;border-color:rgba(94,234,212,.35)}.sq-c .pc.dn{color:#93c5fd;border-color:rgba(147,197,253,.3)}
 .cgx .ceg-fo{margin-bottom:10px}
+/* the verdict line under the prop already carries the lean, for/against and the result: the read keeps only its reasons */
+#ceSheet .cepd .cerd .cep-verd,#ceSheet .cepd .cerd>.lv{display:none!important}
+#ceSheet .cepd .cerd:not(.cerd-fold) .cerd-h{padding-bottom:8px;border-bottom:1px solid var(--line)}
+#ceSheet .cepd .cerd .cerd-ck{margin-top:2px}
 #ceSheet .cepd .statgrid.cep-row{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 #ceSheet .cepd .statgrid.cep-row .stat{padding:8px 6px!important;align-items:center!important;text-align:center!important;min-width:0}
 #ceSheet .cepd .statgrid.cep-row .stat b{font:400 21px/1 var(--display)!important;white-space:nowrap}
