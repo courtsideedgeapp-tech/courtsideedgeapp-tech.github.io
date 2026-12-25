@@ -3324,6 +3324,9 @@ function fetchBoardAsset(doc){ const url=assetUrl(doc&&doc.boardAsset); if(!url)
   return go(0).then(b=>{ const full=Object.assign({},b); ["date","updatedAt","checkedAt","boardAsset","playersAsset"].forEach(k=>{ if(doc[k]!=null) full[k]=doc[k]; }); return full; }); }
 function onBoardDoc(b,d){
   S.board = b;
+  // a day with no games: when the next slate's board is already up, show it instead (back to today if it isn't)
+  if(S.jumpNext===d&&!S.board){ S.jumpNext=-1; S.date=slateDate(); subscribe(); return; }
+  if(S.board&&S.jumpNext==null&&d===slateDate()&&!((S.board.games||[]).length)&&S.board.next&&S.board.next.date&&S.board.next.date>d){ S.jumpNext=S.board.next.date; S.date=S.board.next.date; subscribe(); return; }
   if(!S.board && !S.fellBack && d===slateDate() && !(S.staticBoard && S.staticBoard.date===d)){ S.fellBack=true; S.fallbackNote=true; S.date=shiftDate(d,-1); subscribe(); return; }
   if(!S.board && S.staticBoard && S.staticBoard.date===d){ S.board=S.staticBoard; S.players=normPlayers(S.staticPlayers,S.board); afterLoad(); return; }
   if(S.board&&S.board.playersAsset&&assetUrl(S.board.playersAsset)) subPlayersAsset(S.board.playersAsset,d);
@@ -3409,7 +3412,8 @@ function afterLoad(soft){ S._loading=false; if(S.board&&S.board.next) S.nextCach
   if(S.board){ const u=S.board.updatedAt?new Date(S.board.updatedAt).toLocaleString("en-US",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
     setStatus((S.board.games||[]).length+" games · "+S.players.length+" players"+(S.board.source?" · "+S.board.source:"")+(S.local?" · your prices and bets save in this browser":""),boardAt()); }
   else setStatus("No board for "+fmtDate(S.date)+" yet.");
-  if(S.board && (S.fallbackNote || (S.mode==="static" && S.date!==slateDate()))) setStatus("Today's board drops around 3:15 PM ET. Showing "+fmtDate(S.date)+" with final results.",boardAt());
+  if(S.board && (S.jumpNext===S.date || (S.mode==="static" && S.date>slateDate()))) setStatus("No games today. Showing "+fmtDate(S.date)+"'s board: lines are early and will move.",boardAt());
+  else if(S.board && (S.fallbackNote || (S.mode==="static" && S.date!==slateDate()))) setStatus("Today's board drops around 3:15 PM ET. Showing "+fmtDate(S.date)+" with final results.",boardAt());
   if(S.sel && !S.players.find(p=>p.pid===S.sel)) S.sel=null;
   if(soft&&S.players&&S.players.length) renderAllSoft(); else renderAll();
   try{ loadRecords(); maybeRecord(); loadVotes(); achCheck(true); }catch(e){}
