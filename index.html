@@ -9758,9 +9758,8 @@ function ceScoutReport(){
   const card=(x,cat)=>{ const h=String(x.head||x.txt||""), i=h.indexOf(" · "), nm=i>0?h.slice(0,i):h, rest=i>0?h.slice(i+3):"";
     return '<button type="button" class="scr scr-'+cat+'" '+att(x)+'><span class="scr-e">'+x.e+'</span><span class="scr-b"><b>'+esc(nm)+'</b>'+(rest?'<em>'+esc(rest)+'</em>':'')+(x.why?'<small>'+esc(x.why)+'</small>':'')+'</span><i aria-hidden="true">›</i></button>'; };
   const ids={"🧷":"soft","🤑":"val","🔥":"hot","🪤":"trap","↕":"mv","⏱":"ht"};
-  return '<section class="ces scr-rep"><div class="scr-top"><p class="ceh-kick">the full report — '+all.length+' leads tonight</p><nav class="scr-jump">'+sec.map(c=>'<button type="button" data-scj="'+ids[c[0]]+'"><span>'+c[0]+'</span><b>'+c[3].length+'</b><small>'+esc(c[1])+'</small></button>').join("")+'</nav></div>'+
-    sec.map(c=>'<div class="scr-sec" id="scr-'+ids[c[0]]+'"><div class="scr-h"><span>'+c[0]+'</span><b>'+esc(c[1])+'</b><em>'+c[3].length+'</em><small>'+esc(c[2])+'</small></div>'+(c[3].length?c[3].map(x=>card(x,ids[c[0]])).join(""):'<p class="scr-none">Nothing clears the value bar tonight: no prop beats its price by 5+ points with a 60%+ hit rate over the last 10 and 20+ minutes a night.</p>')+'</div>').join("")+
-    '<div class="ces-tools scr-tools" role="list" aria-label="Research tools">'+[["data-tool=\"sit\"","🪑","If he sits","who gains"],["data-tool=\"others\"","📣","Crowd Noise","cappers + paste your own"]].map(t=>'<button type="button" class="ces-t" role="listitem" '+t[0]+'><i>'+t[1]+'</i><b>'+t[2]+'</b><small>'+t[3]+'</small></button>').join("")+'</div></section>'; }
+  return '<section class="ces scr-rep"><div class="scr-top"><p class="ceh-kick">the full report — '+all.length+' leads tonight</p><nav class="scr-jump">'+sec.map(c=>'<button type="button" data-scj="'+ids[c[0]]+'"><span>'+c[0]+'</span><b>'+c[3].length+'</b><small>'+esc(c[1])+'</small></button>').join("")+'</nav></div>'+'<div class="ces-tools scr-tools" role="list" aria-label="Research tools">'+[["data-tool=\"sit\"","🪑","If he sits","who gains"],["data-tool=\"others\"","📣","Crowd Noise","cappers + paste your own"]].map(t=>'<button type="button" class="ces-t" role="listitem" '+t[0]+'><i>'+t[1]+'</i><b>'+t[2]+'</b><small>'+t[3]+'</small></button>').join("")+'</div>'+
+    sec.map(c=>'<div class="scr-sec" id="scr-'+ids[c[0]]+'"><div class="scr-h"><span>'+c[0]+'</span><b>'+esc(c[1])+'</b><em>'+c[3].length+'</em><small>'+esc(c[2])+'</small></div>'+(c[3].length?c[3].map(x=>card(x,ids[c[0]])).join(""):'<p class="scr-none">Nothing clears the value bar tonight: no prop beats its price by 5+ points with a 60%+ hit rate over the last 10 and 20+ minutes a night.</p>')+'</div>').join("")+'</section>'; }
 function ceScoutOld(){
   const all=ceScoutAll(); if(!all.length) return "";
   const isT=x=>x.e==="📼"||x.e==="😈";
@@ -13585,6 +13584,7 @@ html[data-theme="light"] .hcr-go{color:#c2410c;border-color:#f0a33c;background:#
 .scr-b small{font:500 12.5px/1.4 var(--body);color:var(--muted)}
 .scr>i{font-style:normal;color:var(--muted);font-size:20px;align-self:center}
 .scr-tools{margin-top:18px}
+.scr-top+.scr-tools{margin-top:2px;margin-bottom:10px}
 html[data-theme="light"] .scr-top{background:linear-gradient(180deg,var(--bg) 80%,rgba(0,0,0,0))}
 html[data-theme="light"] .scr-jump button,html[data-theme="light"] .scr{background:#fff;border-color:rgba(0,0,0,.08);border-left-color:var(--c)}
 html[data-theme="light"] .scr-h b,html[data-theme="light"] .scr-h em{color:#c2410c}
