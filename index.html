@@ -9012,7 +9012,7 @@ function openMenu(){ const dark=(document.documentElement.getAttribute("data-the
     root.querySelectorAll("[data-mm]").forEach(b=>b.onclick=()=>{ const k=b.dataset.mm;
       if(k==="fs"){ closeDrawer(); toggleFull(); } else if(k==="tools") openToolkit(); else if(k==="watch") openWatch(); else if(k==="guide") openGuide(); else if(k==="disp") openDisplay(); else if(k==="settings") openSettings(); else if(k==="angles") openAngles(); else if(k==="live"){ closeDrawer(); refreshLive(); } else if(k==="explain"){ markSeen("explain"); S.disp.explain=!S.disp.explain; storeSet("gb_disp",S.disp); applyDisp(); renderAll(); openMenu(); }
       else { const t=dark?"light":"dark"; storeSet("gb_theme",t); applyTheme(t); openMenu(); } }); wireFeedback(); }); }
-{ const mm=$("mMenu"); if(mm) mm.onclick=openMenu; const mw=$("mWatch"); if(mw) mw.onclick=openWatch;
+try{ window.__ceSettings=openSettings; }catch(e){} { const mm=$("mMenu"); if(mm) mm.onclick=openMenu; const mw=$("mWatch"); if(mw) mw.onclick=openWatch;
   const ms=$("mSearch"); if(ms) ms.onclick=()=>{ const on=!document.body.classList.contains("msearch"); document.body.classList.toggle("msearch",on); if(on){ const q=$("q"); if(q) q.focus(); } }; }
 { const db_=$("dispBtn"); if(db_) db_.onclick=openDisplay; const wf=$("watchFab"); if(wf) wf.onclick=openWatch; }
 applyDisp(); updToolDots(); updBooksBtn();
@@ -12370,10 +12370,10 @@ html.ce-focus #ceTog [data-cefs]{border-color:var(--accent);color:var(--accent)}
  function paint(){ const t=document.querySelector("#ceTog [data-cetheme]"), f=document.querySelector("#ceTog [data-cefs]"); if(t){ const l=th()==="light"; t.textContent=l?"☾":"☀"; t.setAttribute("aria-label",l?"Switch to dark mode":"Switch to light mode"); t.title=t.getAttribute("aria-label"); } if(f){ const on=document.documentElement.classList.contains("ce-focus")||!!document.fullscreenElement; f.textContent=on?"⤡":"⛶"; f.setAttribute("aria-label",on?"Exit full screen":"Full screen"); f.title=f.getAttribute("aria-label"); } }
  function mk(){ if(document.getElementById("ceTog")) return true; const row=document.querySelector("header .hrow"), db=row&&row.querySelector(".datebox"); if(!row) return false;
   const w=document.createElement("div"); w.id="ceTog";
-  w.innerHTML='<button type="button" data-cehelp aria-label="Learn the app" title="Learn the app">?</button><button type="button" data-cefs></button><button type="button" data-cetheme></button>';
+  w.innerHTML='<button type="button" data-cehelp aria-label="Learn the app" title="Learn the app">?</button><button type="button" data-cefs></button><button type="button" data-cetheme></button><button type="button" data-ceset aria-label="Settings" title="Settings">⚙</button>';
   w.querySelector("[data-cehelp]").onclick=()=>{ try{ window.__ceHelp&&window.__ceHelp(); }catch(e){} };
   if(db) db.insertAdjacentElement("beforebegin",w); else row.appendChild(w);
-  w.querySelector("[data-cefs]").onclick=()=>{ const b=document.getElementById("fsBtn"); if(b) b.click(); setTimeout(paint,250); };
+  w.querySelector("[data-ceset]").onclick=()=>{ try{ if(window.__ceSettings) window.__ceSettings(); else if(typeof openSettings==="function") openSettings(); }catch(e){} };   w.querySelector("[data-cefs]").onclick=()=>{ const b=document.getElementById("fsBtn"); if(b) b.click(); setTimeout(paint,250); };
   w.querySelector("[data-cetheme]").onclick=()=>{ const b=document.getElementById("themeBtn"); if(b) b.click(); else { const t=th()==="light"?"dark":"light"; document.documentElement.setAttribute("data-theme",t); try{ localStorage.setItem("gb_theme",JSON.stringify(t)); }catch(e){} } setTimeout(paint,30); };
   new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:["class","data-theme"]});
   document.addEventListener("fullscreenchange",paint); paint(); return true; }
