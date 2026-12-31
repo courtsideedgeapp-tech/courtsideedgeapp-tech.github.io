@@ -1393,6 +1393,7 @@ html,body{margin:0}
 @media (max-width:1100px){ .otcbtn{display:none} }
 #tab-tools,#tab-cheat{display:none!important}
 .pbgames{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:2px}.pbgames::-webkit-scrollbar{display:none}.pbgames button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:600 13px var(--body);cursor:pointer}.pbgames button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}.pbgames .psub{font-size:11px}
+.pbmulti{margin:6px 0 2px}
 .pvsw{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px}.pvsw .hp-seg button{font-weight:700}.tab.tab-more{display:none}
 .tk-pages{display:grid;gap:8px}.tk-pages .mtgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 .mtgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mtgrid button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:700 15px var(--body);cursor:pointer}.mtgrid button[aria-current="true"]{border-color:var(--accent)}.mtgrid .psub{font-weight:500}
@@ -5124,6 +5125,7 @@ function ceLogErr(where,e){ try{ console.error(where,e); const rec={at:new Date(
   const k="ce_errs"; let L=[]; try{ L=storeGet(k,[])||[]; }catch(_){} L.unshift(rec); try{ storeSet(k,L.slice(0,10)); }catch(_){}
   if(S.isOwner&&S.db&&!S.local&&!ceLogErr._t){ ceLogErr._t=1; setTimeout(()=>{ ceLogErr._t=0; },15000); Promise.resolve(S.db.collection("meta").doc("errlog").set({last:rec,recent:L.slice(0,10)})).catch(()=>{}); } }catch(_){} }
 window.addEventListener("error",ev=>{ try{ ceLogErr("window",ev.error||ev.message); }catch(_){} });
+function gStarted(g){ try{ if(gState(g)!=="pre") return true; }catch(e){} if(g&&g.status&&g.status!=="pre") return true; const t=g&&g.tip?Date.parse(g.tip):NaN; return !isNaN(t)&&Date.now()>=t; }
 function gState(g){ const L=liveGame(g.id); if(L&&L.state&&L.state!=="pre") return L.final?"final":"live"; return "pre"; }
 function fairSplit(g){ const ml=(g.odds||{}).ml||{}; const pa=impl(ml.away), ph=impl(ml.home); return pa&&ph?{a:pa/(pa+ph),h:ph/(pa+ph),hold:pa+ph-1}:null; }
 function impliedTotals(g){ const o=g.odds||{}, t=o.total&&o.total.line, s=o.spread&&o.spread.home&&o.spread.home.line; if(t==null||s==null) return null; return {home:t/2-s/2, away:t/2+s/2}; }
@@ -5789,7 +5791,7 @@ function pbHelps(a,b){ return a.p.team===b.p.team&&a.p.pid!==b.p.pid&&a.side==="
 function pbWin(){ return (S.pb&&S.pb.win)||"l5"; }
 const PB_RESET={alts:false, juice:-170, longest:250, minHr:0.6, win:"l5"};
 function pbChanged(){ const P=S.pb||{}; let n=0; if(S.legs!==3) n++; if(S.pbMkt!=="any") n++; if(!S.pbGame&&!S.pbOneGame) n++; for(const k in PB_RESET) if(JSON.stringify(P[k]??null)!==JSON.stringify(PB_RESET[k])) n++; if(P.side&&P.side!=="both") n++; if(P.checks&&Object.keys(P.checks).some(k=>!!P.checks[k]!==!!PB_CHECK_DEF[k])) n++; if(P.forceCur) n++; return n; }
-function pbReset(){ const keep=(S.pb&&S.pb.books)||["b365","dk","fd"]; S.pb=Object.assign({books:keep},PB_RESET); S.legs=3; S.pbMkt="any"; S.pbOneGame=true; S.pbSeed=0; storeSet("cs_pb",S.pb); renderParlay(); toast("Filters reset · your books kept"); }
+function pbReset(){ const keep=(S.pb&&S.pb.books)||["b365","dk","fd"]; S.pb=Object.assign({books:keep},PB_RESET); S.legs=3; S.pbMkt="any"; S.pbOneGame=true; S.pbSeed=0; S.pbSel=[]; pbSelSave(); storeSet("cs_pb",S.pb); renderParlay(); toast("Filters reset · your books kept"); }
 function pbSide(){ return (S.pb&&S.pb.side)||"both"; }
 function pbCheck(k){ const v=S.pb&&S.pb.checks; return v&&k in v?!!v[k]:PB_CHECK_DEF[k]; }
 function pbLegBlocked(legs,x){
@@ -5800,7 +5802,7 @@ function pbLegBlocked(legs,x){
   return false;
 }
 function candidates(){
-  const out=[], started=S._pbLive?new Set(((S.board&&S.board.games)||[]).filter(g=>{ try{ return gState(g)!=="pre"; }catch(e){ return false; } }).map(g=>g.id)):null;
+  const out=[], started=S._pbLive?new Set(((S.board&&S.board.games)||[]).filter(g=>gStarted(g)).map(g=>g.id)):null;
   for(const p of S.players){
     if(started&&started.has(p.gameId)) continue;
     if(isOut(p) || newTeam(p) || roleShift(p) || (S.pbGame&&p.gameId!==S.pbGame)) continue;
@@ -5824,7 +5826,7 @@ function candidates(){
 }
 function rng(seed){ let s=seed>>>0||1; return ()=>{ s^=s<<13; s^=s>>>17; s^=s<<5; return ((s>>>0)%100000)/100000; }; }
 function buildParlay(){
-  let c=candidates(); if(!c.length) return {legs:[],pool:0}; const pool0=c.length;
+  let c=candidates(); if(!S.pbGame){ const sel=pbSelList(); if(sel.length){ const ss=new Set(sel); c=c.filter(x=>ss.has(x.p.gameId)); } } if(!c.length) return {legs:[],pool:0}; const pool0=c.length;
   if(S.pbSeed>0&&!S.pbGame&&S.pbPrev&&S.pbPrev.length){ const pv=new Set(S.pbPrev), f=c.filter(x=>!pv.has(x.p.pid)); if(f.length>=S.legs*3) c=f; }
   const r=rng(S.pbSeed*2654435761+7), legs=[], usedP=new Set(), usedG=new Set();
   const pool=c.slice(0,Math.max(S.legs*5,15));
@@ -5840,6 +5842,13 @@ function buildParlay(){
   pick(!!S.pbGame); if(S.pbGame) pick(false);
   return {legs,pool:pool0,helpPair};
 }
+function selGames(){ return ((S.board&&S.board.games)||[]).slice().sort((x,y)=>(x.tip||"").localeCompare(y.tip||"")).filter(g=>!gStarted(g)); }
+function liveSel(sel){ const ids=new Set(((S.board&&S.board.games)||[]).map(g=>g.id)); return (sel||[]).filter(id=>ids.has(id)); }
+function pbSelList(){ if(!S.pbSel){ const v=storeGet("ce_pbsel",null); S.pbSel=v&&v.d===(S.board&&S.board.date)?(v.ids||[]):[]; } return liveSel(S.pbSel); }
+function pbSelSave(){ storeSet("ce_pbsel",{d:S.board&&S.board.date,ids:S.pbSel||[]}); }
+function gamePickHtml(sel,attr,note){ const gs=selGames(); if(!gs.length) return '<span class="psub">No games left to pick from tonight.</span>';
+  return '<div class="pbgames pbmulti" role="group" aria-label="Choose games"><button type="button" '+attr+'="*" aria-pressed="'+(!sel.length)+'"><b>All games</b><span class="psub">'+gs.length+' left</span></button>'+gs.map(g=>'<button type="button" '+attr+'="'+esc(g.id)+'" aria-pressed="'+sel.includes(g.id)+'"><b>'+esc(g.away.abbr+" @ "+g.home.abbr)+'</b><span class="psub">'+esc(fmtTip(g.tip))+'</span></button>').join("")+'</div><span class="psub pvsw-s">'+(sel.length?sel.length+' game'+(sel.length>1?'s':'')+' picked. Tap a game again to drop it.':note)+'</span>'; }
+function togSel(arr,id){ if(id==="*") return []; return arr.includes(id)?arr.filter(x=>x!==id):arr.concat(id); }
 function threatName(n){ return ({2:"Double Threat",3:"Triple Threat",4:"Quadruple Threat",5:"Five-Man Threat"})[n]||"Threat"; }
 function pbTitle(){ const N={2:"Two",3:"Three",4:"Four",5:"Five"}[S.legs]||S.legs;
   return '<div class="pbhero"><span class="pbk">⚡ The parlay builder</span><h1>The '+threatName(S.legs)+'</h1>'+
@@ -5847,10 +5856,11 @@ function pbTitle(){ const N={2:"Two",3:"Three",4:"Four",5:"Five"}[S.legs]||S.leg
     '<details class="pbwhat"'+(window.innerWidth>700?" open":"")+'><summary>What is The Threat? <span>Tap to read</span></summary><p class="pbx">Most parlays are built on vibes. The Threat makes every leg try out first. It scans tonight\'s whole slate and only keeps props that pass every test: a strong hit rate, a matchup that isn\'t a wall, a fair price, real minutes, and no injury questions. The survivors get stacked into one ticket. Don\'t love it? Hit <b>Run it back</b> for a new combo. Want all the legs from one game? Choose a game in the <b>Games</b> dropdown below for a same-game parlay.</p></details>'+
     (earlyInfo()?'<p class="pbearly">⚠️ Early season: the hit rates behind these legs still come mostly from last season, so the estimated hit chance runs optimistic until more games are played.</p>':'')+'<div class="pbsteps"><span><b>1</b> Set your rules</span><span><b>2</b> Build the '+threatName(S.legs)+'</span><span><b>3</b> Research every leg before you bet</span></div></div>'; }
 function renderPbSwitch(){ const el=$("pbSwitch"); if(!el) return;
-  const sg=(!!S.pbGame||S.pbMode==="sgp")&&S.pbMode!=="nosweat", gs=((S.board&&S.board.games)||[]).slice().sort((x,y)=>(x.tip||"").localeCompare(y.tip||""));
+  const sg=(!!S.pbGame||S.pbMode==="sgp")&&S.pbMode!=="nosweat", gs=selGames();
   const ns=S.pbMode==="nosweat";
   el.innerHTML='<div class="hp-seg" role="tablist" aria-label="Parlay type"><button role="tab" data-pbm="multi" aria-selected="'+(!sg&&!ns)+'">🎯 Multi-game</button><button role="tab" data-pbm="sgp" aria-selected="'+(sg&&!ns)+'">🧩 Same game</button><button role="tab" data-pbm="nosweat" aria-selected="'+ns+'">🛋️ No Sweat</button></div>'+
-    (ns?'<span class="psub pvsw-s">Safe-floor legs: each player only needs a fraction of his usual line.</span>':sg?(gs.length?'<div class="pbgames" role="group" aria-label="Pick a game">'+gs.map(g=>'<button type="button" data-pbg="'+esc(g.id)+'" aria-pressed="'+(S.pbGame===g.id)+'"><b>'+esc(g.away.abbr+" @ "+g.home.abbr)+'</b><span class="psub">'+esc(fmtTip(g.tip))+'</span></button>').join("")+'</div>':'<span class="psub">No games loaded yet.</span>'):'<span class="psub pvsw-s">Legs from across the slate. Switch to same-game to build from one matchup.</span>');
+    (ns?'<span class="psub pvsw-s">Safe-floor legs: each player only needs a fraction of his usual line.</span>':sg?(gs.length?'<div class="pbgames" role="group" aria-label="Pick a game">'+gs.map(g=>'<button type="button" data-pbg="'+esc(g.id)+'" aria-pressed="'+(S.pbGame===g.id)+'"><b>'+esc(g.away.abbr+" @ "+g.home.abbr)+'</b><span class="psub">'+esc(fmtTip(g.tip))+'</span></button>').join("")+'</div>':'<span class="psub">No games loaded yet.</span>'):gamePickHtml(pbSelList(),"data-pbsel","Legs from across the slate. Tap games to build only from those."));
+  el.querySelectorAll("[data-pbsel]").forEach(b=>b.onclick=()=>{ S.pbSel=togSel(pbSelList(),b.dataset.pbsel); pbSelSave(); S.pbSeed=0; renderParlay(); });
   el.querySelectorAll("[data-pbm]").forEach(b=>b.onclick=()=>{ const v=b.dataset.pbm; S.pbMode=v; S.pbGame=""; S.pbSeed=0; renderParlay(); });
   el.querySelectorAll("[data-pbg]").forEach(b=>b.onclick=()=>{ S.pbMode="sgp"; openSGP(b.dataset.pbg); }); }
 // ---------- No Sweat parlay: legs where the player only needs a fraction of his usual line ----------
@@ -5859,10 +5869,12 @@ function nsState(){ if(!S.ns){ S.ns=Object.assign({cush:"easy",target:100,scope:
 const NS_DEF={cush:"easy",target:100,scope:"mix",game:""};
 function nsChanged(N){ return Object.keys(NS_DEF).some(k=>N[k]!==NS_DEF[k])||N.mkts.length!==NS_MKTS.length; }
 function nsSave(){ try{ const x=Object.assign({},S.ns); delete x.excl; delete x.seed; storeSet("ce_ns",x); }catch(e){} }
-function nsCands(){ const N=nsState(), frac=(NS_CUSH[N.cush]||NS_CUSH.easy)[0], out=[], games=(S.board&&S.board.games)||[];
+function nsCands(){ const N=nsState(), frac=(NS_CUSH[N.cush]||NS_CUSH.easy)[0], out=[], games=(S.board&&S.board.games)||[], nsSel=liveSel(N.gsel), nsGone=new Set(games.filter(g=>gStarted(g)).map(g=>g.id));
   for(const p of S.players){
     if(isOut(p)||(p.status&&p.status!=="Active")) continue;
     if(N.scope==="game"&&N.game&&p.gameId!==N.game) continue;
+    if(N.scope==="mix"&&nsSel.length&&!nsSel.includes(p.gameId)) continue;
+    if(nsGone.has(p.gameId)) continue;
     const l5=played(p).slice(0,5); if(l5.length<3) continue;
     const mn=avg(l5.map(x=>x.min))||0, lowG=l5.filter(x=>(x.min||0)<20).length; if(mn<26||lowG>1) continue;
     const g=games.find(x=>x.id===p.gameId), sp=g&&g.odds&&g.odds.spread&&g.odds.spread[p.home?"home":"away"], spread=sp&&sp.line!=null?Math.abs(+sp.line):null;
@@ -5904,7 +5916,7 @@ function thxLeg(x,i,o){ o=o||{}; const isAlt=/alt/.test(x.book), sh=MKTS[x.m].sh
   return '<details class="thx-leg'+(o.pair?' pair':'')+'"><summary><span class="thx-n">'+(i+1)+'</span><span class="thx-w"><b>'+esc(x.p.name)+'</b><span class="thx-l">'+esc(ln)+'<i>'+esc(x.p.team||"")+(x.p.opp?' '+(x.p.home?"vs":"@")+' '+esc(x.p.opp):'')+'</i></span><span class="thx-c">'+thxHr(x.h10,"L10")+thxHr(x.h5,"L5")+(x.pe!=null?'<span>'+pct(x.pe)+' ours</span>':'')+(o.pair?'<span class="g">🤝 pair</span>':'')+st+'</span></span><span class="thx-o"><b>'+amc(x.odds)+'</b><small>'+esc(x.book)+'</small></span></summary>'+
     '<div class="thx-d">'+pills+'<span class="lbl">Research before you bet</span>'+chk+'<div class="thx-db"><button class="btn" data-open="'+esc(x.p.pid)+'" data-m="'+x.m+'">Open player</button>'+starBtn(x.p,x.m,x.line,x.side)+(o.rm?'<button class="btn ghost" data-sgprm="'+esc(o.rm)+'" aria-label="Remove '+esc(x.p.name)+' from slip">✕ Remove</button>':'')+'</div></div></details>'; }
 function thxEmpty(h,t,btns){ return '<div class="thx-empty"><b>'+esc(h)+'</b><p>'+esc(t)+'</p>'+(btns?'<div class="thx-eb">'+btns+'</div>':'')+'</div>'; }
-function thxWhy(){ const gs=(S.board&&S.board.games)||[], pre=gs.filter(g=>{ try{ return gState(g)==="pre"; }catch(e){ return true; } });
+function thxWhy(){ const gs=(S.board&&S.board.games)||[], pre=gs.filter(g=>!gStarted(g));
   const open='<button type="button" class="thx-b" data-thxset="1">⚙️ Open rules</button>';
   if(gs.length&&!pre.length) return thxEmpty("Tonight's games have all tipped","The Threat only builds from games that haven't started. The next ticket builds once tomorrow's lines post.");
   if(!(S.pb.books||[]).length) return thxEmpty("No books ticked","Tick at least one book in Rules so the builder has prices to work with.",open);
@@ -5925,9 +5937,9 @@ function renderNoSweat(el){ const N=nsState(), B=nsBuild(), games=((S.board&&S.b
   const ctl='<div class="nsctl">'+
     '<div class="nsc"><span class="lbl">How safe</span>'+seg("nsc",Object.keys(NS_CUSH).map(k=>[k,NS_CUSH[k][1]]),N.cush)+'<span class="psub">Each leg needs '+NS_CUSH[N.cush][2]+' or less.</span></div>'+
     '<div class="nsc"><span class="lbl">Target payout</span>'+seg("nst",[[-150,"-150"],[100,"+100"],[150,"+150"],[200,"+200"],[300,"+300"]],N.target)+'</div>'+
-    '<div class="nsc"><span class="lbl">Games</span>'+seg("nsg",[["mix","Mix games"],["game","Same game"]],N.scope)+(N.scope==="game"?'<div class="pbgames">'+games.map(g=>'<button type="button" data-nsgame="'+esc(g.id)+'" aria-pressed="'+(N.game===g.id)+'"><b>'+esc(g.away.abbr+" @ "+g.home.abbr)+'</b><span class="psub">'+esc(fmtTip(g.tip))+'</span></button>').join("")+'</div>':'<span class="psub">Up to 2 legs from any one game.</span>')+'</div>'+
+    '<div class="nsc"><span class="lbl">Games</span>'+seg("nsg",[["mix","Mix games"],["game","Same game"]],N.scope)+(N.scope==="game"?'<div class="pbgames">'+selGames().map(g=>'<button type="button" data-nsgame="'+esc(g.id)+'" aria-pressed="'+(N.game===g.id)+'"><b>'+esc(g.away.abbr+" @ "+g.home.abbr)+'</b><span class="psub">'+esc(fmtTip(g.tip))+'</span></button>').join("")+'</div>':gamePickHtml(liveSel(N.gsel),"data-nssel","Up to 2 legs from any one game. Tap games to build only from those."))+'</div>'+
     '<div class="nsc"><span class="lbl">Stats</span><div class="nsm">'+NS_MKTS.map(m=>'<button data-nsm="'+m+'" aria-pressed="'+N.mkts.includes(m)+'">'+esc(MKTS[m].short)+'</button>').join("")+'</div></div>'+(nsChanged(N)?'<div><button class="btn" id="nsReset" type="button">↺ Reset filters</button></div>':'')+'</div>';
-  const sum=NS_CUSH[N.cush][1]+' · '+am(N.target)+' · '+(N.scope==="game"?"one game":"mix games");
+  const sum=NS_CUSH[N.cush][1]+' · '+am(N.target)+' · '+(N.scope==="game"?"one game":(liveSel(N.gsel).length?liveSel(N.gsel).length+" games picked":"mix games"));
   const open=S.pbSetOpen||(N.scope==="game"&&!N.game);
   const how='<p>Every leg is a lower alt line: the player only has to reach a fraction of what he usually does. Built from DraftKings alt ladders, his recent floor and our model'+(B.pool?'; '+B.pool+' legs qualify tonight':'')+'.</p><p><b>No sweat isn\'t no risk.</b> Each leg is likely, but they multiply. One early exit, foul trouble or a blowout benching sinks the slip, and books charge heavy juice on these low rungs, so compare "ours" with the book on each leg.'+(N.scope==="game"?' Same-game prices on your slip will differ from the legs multiplied.':'')+'</p>';
   let body;
@@ -5945,9 +5957,10 @@ function renderNoSweat(el){ const N=nsState(), B=nsBuild(), games=((S.board&&S.b
   el.querySelectorAll("[data-nst]").forEach(b=>b.onclick=()=>{ N.target=+b.dataset.nst; re(); });
   el.querySelectorAll("[data-nsg]").forEach(b=>b.onclick=()=>{ N.scope=b.dataset.nsg; N.excl=[]; re(); });
   el.querySelectorAll("[data-nsgame]").forEach(b=>b.onclick=()=>{ N.game=b.dataset.nsgame; N.excl=[]; re(); });
+  el.querySelectorAll("[data-nssel]").forEach(b=>b.onclick=()=>{ N.gsel=togSel(liveSel(N.gsel),b.dataset.nssel); N.excl=[]; N.seed=0; re(); });
   el.querySelectorAll("[data-nsm]").forEach(b=>b.onclick=()=>{ const m=b.dataset.nsm; N.mkts=N.mkts.includes(m)?N.mkts.filter(x=>x!==m):N.mkts.concat(m); if(!N.mkts.length) N.mkts=[m]; re(); });
   el.querySelectorAll("[data-nsx]").forEach(b=>b.onclick=()=>{ N.excl.push(b.dataset.nsx); re(); toast("Leg swapped"); });
-  { const x=$("nsReset"); if(x) x.onclick=()=>{ Object.assign(N,NS_DEF,{mkts:NS_MKTS.slice(),excl:[],seed:0}); re(); toast("Filters reset"); }; }
+  { const x=$("nsReset"); if(x) x.onclick=()=>{ Object.assign(N,NS_DEF,{mkts:NS_MKTS.slice(),excl:[],seed:0,gsel:[]}); re(); toast("Filters reset"); }; }
   { const x=$("nsShuf"); if(x) x.onclick=()=>{ N.seed=(N.seed||0)+1; N.excl=[]; re(); toast("New slip"); }; }
   const txt=()=>B.legs.map(x=>x.p.name+" "+Math.round(x.line+0.5)+"+ "+MKTS[x.m].label+" ("+am(x.odds)+")").join("\n");
   { const x=$("nsCopy"); if(x) x.onclick=()=>{ try{ navigator.clipboard.writeText("No Sweat slip · "+am(decToAm(B.d))+"\n"+txt()).then(()=>toast("Slip copied"),()=>toast("Couldn't copy")); }catch(e){ toast("Couldn't copy"); } }; }
@@ -5993,7 +6006,7 @@ function renderParlay0(el){
   if(!pb.legs.length){ el.innerHTML='<div class="thx">'+head+thxWhy()+'</div>'; bindParlay(); return; }
   const d=pb.legs.reduce((s,x)=>s*dec(x.odds),1), pe=pb.legs.reduce((s,x)=>s*x.pe,1);
   const pairIdx=pb.helpPair?new Set([0,1]):new Set();
-  const short=pb.legs.length<S.legs?'<div class="thx-sh">⚠️ Only '+pb.legs.length+' of '+S.legs+' legs pass your rules tonight'+((S.pbOneGame&&!S.pbGame&&((S.board&&S.board.games)||[]).length<S.legs)?' (one leg per game, and there are only '+((S.board&&S.board.games)||[]).length+' games)':'')+'. <button type="button" class="thx-lk" data-thxset="1">Loosen a rule</button></div>':'';
+  const short=pb.legs.length<S.legs?'<div class="thx-sh">⚠️ Only '+pb.legs.length+' of '+S.legs+' legs pass your rules tonight'+((S.pbOneGame&&!S.pbGame&&(pbSelList().length||((S.board&&S.board.games)||[]).length)<S.legs)?' (one leg per game, and there are only '+(pbSelList().length||((S.board&&S.board.games)||[]).length)+' games'+(pbSelList().length?' picked':'')+')':'')+'. <button type="button" class="thx-lk" data-thxset="1">Loosen a rule</button></div>':'';
   const cf=conflictsHtml(pb.legs.map(x=>({p:x.p,m:x.m,line:x.line,side:x.side})));
   el.innerHTML='<div class="thx">'+head+'<div class="thx-slip" id="thxSlip">'+thxTop(d,pe)+short+'<div class="thx-legs">'+pb.legs.map((x,i)=>thxLeg(x,i,{pair:pairIdx.has(i)})).join("")+'</div>'+(cf?'<div class="thx-cf">'+cf+'</div>':'')+
     '<div class="thx-act"><button class="thx-b pri" id="pbGo2">↻ Run it back</button><button class="thx-b" id="pbLog">Log parlay</button></div><div class="thx-ft">'+pb.pool+' props qualify tonight · tap a leg to research it</div></div></div>';
