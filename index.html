@@ -9055,7 +9055,7 @@ document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closes
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ const d=$("drawer"); if(d&&!d.hidden) closeDrawer(); } });
 { const d=$("drawer"); if(d) d.addEventListener("click",e=>{ if(e.target===d) closeDrawer(); }); }
 loadTrk(); try{ cmpLoad(); setTimeout(updCmpFab,600); }catch(e){}
-const savedTab=storeGet("cs_tab","home"); if(TABS.includes(savedTab)) setTab(savedTab);
+const savedTab=storeGet("cs_tab","home"); if(TABS.includes(savedTab)) setTab(savedTab); else if(savedTab==="scoutrep") window.__ceWantTab=savedTab;
 initCheatState();
 renderAll();
 // ---------- logo swish ----------
@@ -9927,7 +9927,7 @@ function renderScoutRep(){
   try{ ceScoutBind(el); }catch(e){}
 }
 try{ if(!document.getElementById("view-scoutrep")){ const v=document.createElement("section"); v.id="view-scoutrep"; v.hidden=true; const c=document.getElementById("view-cheat"); if(c) c.insertAdjacentElement("beforebegin",v); }
-  if(TABS.indexOf("scoutrep")<0) TABS.push("scoutrep"); VIEW_RENDER.scoutrep=()=>renderScoutRep(); }catch(e){ try{ console.error("scoutrep",e); }catch(_){} }
+  if(TABS.indexOf("scoutrep")<0) TABS.push("scoutrep"); VIEW_RENDER.scoutrep=()=>renderScoutRep(); if(window.__ceWantTab==="scoutrep"){ window.__ceWantTab=null; try{ setTab("scoutrep"); }catch(e){} } }catch(e){ try{ console.error("scoutrep",e); }catch(_){} }
 // ===== Ap72 Stats: the stat room — leaders, trends, matchups as ranked cards; old tables folded below =====
 function cstAvg(gs,m){ const f=MKTS[m].f; let s=0,n=0; for(const g of gs){ if((g.min||0)<=0) continue; const v=+f(g); if(!isNaN(v)){ s+=v; n++; } } return n?{v:s/n,n}:null; }
 function cstCard(o){
