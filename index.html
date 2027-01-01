@@ -5574,7 +5574,7 @@ function ckLineup(g,sd){ // player availability vs each team's recent normal (Ga
       const st=String(p.status||inj[nmKey(p.name)]||""), tn=/^out/i.test(st)?0:/doubt/i.test(st)?0.25:/quest|gtd|day/i.test(st)?0.6:1, d=(tn-a)*imp;
       out.tot+=d; if(Math.abs(d)>=1.5) out.notes.push({n:p.name,d,st:tn===0?"out":tn<1?st.toLowerCase():"back"}); }
     out.notes.sort((x,y)=>Math.abs(y.d)-Math.abs(x.d)); return (g._lu[sd]=out); }catch(e){ return {tot:0,notes:[]}; } }
-const CK_LU_K=0.25;
+const CK_LU_K=0.14, CK_LU_T=0.13; // lineup weights for the margin and the total, fitted on 218 games (Oct 23-Dec 9), checked on 151 (Dec 10-31)
 function ckCtx(g,sd,forTotal){ // short team context for spreads, moneylines and totals
   const bits=[], me=g[sd], op=g[sd==="away"?"home":"away"], a=trkTeam(me.abbr), b=trkTeam(op.abbr), lg=trkLgPace();
   if(!forTotal&&a&&b) bits.push("net rating "+me.abbr+" "+(a.net>0?"+":"")+fx(a.net)+" vs "+op.abbr+" "+(b.net>0?"+":"")+fx(b.net));
@@ -5602,8 +5602,9 @@ function ckOne(txt,g){
       const ttl=(g.teamProps&&g.teamProps["Team Total Points"]&&g.teamProps["Team Total Points"][g[sd].abbr]&&g.teamProps["Team Total Points"][g[sd].abbr][0])?+g.teamProps["Team Total Points"][g[sd].abbr][0][0]:(r.book!=null?Math.round(r.book*2)/2:null);
       return R({raw,kind:"team",team:g[sd].abbr,ou:side,tl:ttl,v:ok?"yes":bad?"no":"mixed",why:["We project "+g[sd].abbr+" "+fx(r.proj)+(uln!=null?" vs your "+uln+" line":r.book!=null?" vs a "+fx(r.book)+" implied team total":"")].concat(ckCtx(g,sd,true)).join(" · ")}); }
     if(bareTotal){ const r=tr[0]; if(!r||r.tlean==null) return R({raw,kind:"total",v:"none",why:"No game projection yet."});
-      const side=un?"under":"over", d=r.tlean, ok=side==="over"?d>=3:d<=-3, bad=side==="over"?d<=-3:d>=3;
-      return R({raw,kind:"total",ou:side,tl:r.total,proj:r.proj+r.oproj,v:ok?"yes":bad?"no":"mixed",why:["Projected total "+fx(r.proj+r.oproj)+" vs the "+r.total+" line ("+(d>0?"+":"")+fx(d)+")"].concat(ckCtx(g,"away",true)).join(" · ")}); }
+      let luT=0; try{ luT=CK_LU_T*(ckLineup(g,"away").tot+ckLineup(g,"home").tot); }catch(e){}
+      const side=un?"under":"over", d=r.tlean+luT, ok=side==="over"?d>=3:d<=-3, bad=side==="over"?d<=-3:d>=3, ptot=r.proj+r.oproj+luT;
+      return R({raw,kind:"total",ou:side,tl:r.total,proj:ptot,v:ok?"yes":bad?"no":"mixed",why:["Projected total "+fx(ptot)+" vs the "+r.total+" line ("+(d>0?"+":"")+fx(d)+")"+(Math.abs(luT)>=0.5?" · includes "+(luT>0?"+":"")+fx(luT)+" for who's in and out":"")].concat(ckCtx(g,"away",true)).join(" · ")}); }
     if(sd){ const r=tr.find(x=>x.abbr===g[sd].abbr), isML=/\b(ml|moneyline)\b|\bto win\b/.test(t); const m=isML?null:raw.match(/([+-]\s?\d+(\.\d+)?)/); const spr=m?+m[1].replace(/\s/g,""):null;
       if(!r||r.proj==null) return R({raw,kind:isML?"ml":"side",v:"none",why:"No game projection yet."});
       const osd=sd==="away"?"home":"away", lu=CK_LU_K*(ckLineup(g,sd).tot-ckLineup(g,osd).tot), marg=r.proj-r.oproj+lu, ctx=ckCtx(g,sd), o=g.odds||{};
