@@ -648,6 +648,42 @@ details.more .books{margin-top:10px}
 .slip div b{display:block;font-family:var(--display);font-weight:800;font-size:30px}
 
 /* ---------- bets ---------- */
+.sl-per{margin:0 0 12px}
+.sl-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
+.sl-kpis>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 10px}
+.sl-kpis small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.sl-kpis b{display:block;font-size:17px;margin-top:4px;white-space:nowrap}
+.sl-kpis .psub{font-size:10.5px}
+.sl-luck{padding:14px 16px;margin:0 0 14px}
+.sl-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sl-h b{font-size:16px}.sl-h h3{margin:0}
+.sl-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.sl-two small{display:block;font-size:11px;color:var(--muted)}.sl-two b{font-size:20px}
+.sl-lbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin:12px 0 8px}
+.sl-lbar i{background:#7fa8ff}.sl-lbar em.up{background:repeating-linear-gradient(90deg,#f3a73b 0 6px,#a87328 6px 8px)}.sl-lbar em.dn{background:repeating-linear-gradient(90deg,#e0605a 0 6px,#8e3b37 6px 8px)}
+.sl-sec{margin:18px 0 8px}.sl-sec h3{margin:0 0 10px;font-size:17px}
+.sl-ins{display:grid;grid-template-columns:16px 1fr;gap:8px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin:0 0 8px;color:inherit;font:inherit;cursor:pointer}
+.sl-ins .sl-dot{width:9px;height:9px;border-radius:2px;margin-top:6px;background:var(--good)}.sl-ins.dn .sl-dot{background:var(--bad)}
+.sl-ins b{font-size:15px}.sl-il{display:block;font-size:12.5px;margin-top:3px}
+.sl-small{font-style:normal;font-size:10px;color:var(--warn);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;opacity:.9}
+.sl-gb{display:flex;justify-content:flex-start;gap:6px;overflow-x:auto;width:100%;padding-bottom:4px;margin:0 0 8px}
+.sl-gb button{flex:none;padding:7px 11px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:600 12.5px var(--body);cursor:pointer}
+.sl-gb button[aria-pressed=true]{background:#f3a73b;color:#1a1206;border-color:#f3a73b}
+.sl-fs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.sl-f{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.sl-f select{font:inherit;padding:5px 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.sl-tb{padding:6px 10px}
+.sl-tr{display:grid;grid-template-columns:1fr 46px 66px 50px 46px;gap:6px;align-items:center;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:right;padding:9px 0;cursor:pointer}
+.sl-tr>span:first-child{text-align:left}
+.sl-thr{font-size:10.5px;color:var(--muted);font-weight:700;cursor:default}
+.sl-th{background:none;border:0;color:var(--muted);font:700 10.5px var(--body);text-align:right;cursor:pointer;padding:0}.sl-th.on{color:inherit}
+.sl-row{border-top:1px solid var(--line)}.sl-row.thin .sl-tr{opacity:.55}
+.sl-row .num{font-size:12.5px}
+.sl-k b{font-size:13.5px}
+.sl-bar{display:block;position:relative;height:5px;background:var(--line);border-radius:3px;margin-top:5px;max-width:140px}
+.sl-bar i{position:absolute;top:0;bottom:0;border-radius:2px;background:var(--good)}.sl-bar i.dn{background:var(--bad)}
+.sl-bets{padding:2px 0 10px}
+.sl-b{display:grid;grid-template-columns:42px 1fr 58px;gap:6px;font-size:12.5px;padding:5px 0;border-top:1px dashed var(--line)}.sl-b small{color:var(--muted)}.sl-b>span:last-child{text-align:right}
+@media (max-width:380px){.sl-kpis{grid-template-columns:1fr 1fr}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:20px}
 .kpi{padding:16px 18px}
 .kpi b{display:block;font-family:var(--display);font-weight:800;font-size:34px}
@@ -6157,6 +6193,61 @@ function bkTabs(list){
   const lim=S.betShow||10;
   const more=rows.length>lim?'<div style="text-align:center;margin:12px 0"><button class="btn" id="bMore">Show '+Math.min(10,rows.length-lim)+' more ('+(rows.length-lim)+' left)</button></div>':'';
   return bar+(rows.length?'<div class="bkgrid">'+rows.slice(0,lim).map(betCardHtml).join("")+'</div>'+more:'<div class="psub" style="padding:18px 0">None here yet.</div>'); }
+function slLegsN(b){ if(Array.isArray(b.legs)&&b.legs.length) return b.legs.length; const t=textLegs(b.label||""); return Math.max(1,t.total||t.legs.length||(betType(b).kind==="Parlays"?2:1)); }
+function slDims(b){ const n=slLegsN(b), L=betLegs(b), one=n===1?L[0]:null, M=one&&MKTS[one.m]?MKTS[one.m].short:(betType(b).mk||null), sd=one?(one.side==="under"?"Under":"Over"):(betType(b).side?betType(b).side.replace(/s$/,""):null);
+  const st=(Array.isArray(b.legs)&&b.legs[0])||{}, tm=one?(st.team||(one.p&&one.p.team)||null):null, o=+b.odds;
+  return {type:n===1?"Singles":n===2?"2-leg parlays":n===3?"3-leg parlays":"4+ leg parlays", market:n===1?(M||"Other"):"Parlays", side:n===1?sd:null, mkside:n===1&&M&&sd?M+" "+sd:null,
+    grade:b.g||null, book:b.book&&b.book!=="Parlay"?b.book:(b.book==="Parlay"?"Parlay (book not set)":"Other"), player:one&&one.name?one.name:null, team:tm,
+    odds:isNaN(o)?null:o<=-150?"−150 or shorter":o<100?"−149 to +99":o<300?"+100 to +299":"+300 or longer"}; }
+const SL_DIM=[["mkside","Market × side"],["type","Type"],["market","Market"],["side","Side"],["grade","Grade"],["book","Book"],["player","Player"],["team","Team"],["odds","Odds"]];
+function slSettled(){ const per=S.slPer||"all", now=S.date||new Date().toISOString().slice(0,10); let a=S.bets.filter(b=>["win","loss","push","cashout"].includes(b.result));
+  if(per!=="all"){ const d=new Date(now+"T12:00:00"); if(per==="30") d.setDate(d.getDate()-30); else d.setDate(1); const from=d.toISOString().slice(0,10); a=a.filter(b=>(b.date||"")>=from); }
+  const F=S.slF||{}; if(F.type) a=a.filter(b=>slDims(b).type===F.type); if(F.book) a=a.filter(b=>slDims(b).book===F.book); if(F.grade) a=a.filter(b=>(b.g||"—")===F.grade); return a; }
+function slAgg(list,key){ const m={}; for(const b of list){ const k=slDims(b)[key]; if(k==null) continue; const o=m[k]||(m[k]={k,n:0,w:0,l:0,st:0,pnl:0,cl:[],bets:[]}); o.n++; const out=betOut(b); if(out==="win") o.w++; else if(out==="loss") o.l++; o.st+=+b.stake||0; o.pnl+=betPnl(b); const c=betClv(b); if(c!=null) o.cl.push(c); o.bets.push(b); }
+  return Object.values(m).map(o=>Object.assign(o,{roi:o.st?o.pnl/o.st:0,clv:o.cl.length?avg(o.cl):null})); }
+function slMoney(x){ return (x>=0?"+":"−")+"$"+Math.abs(x).toFixed(2); }
+function slInsights(){
+  const all=slSettled(); const n=all.length;
+  const perBar='<div class="hp-seg sl-per" role="tablist" aria-label="Period">'+[["all","All time"],["30","Last 30 days"],["month","This month"]].map(x=>'<button role="tab" data-slper="'+x[0]+'" aria-selected="'+((S.slPer||"all")===x[0])+'">'+x[1]+'</button>').join("")+'</div>';
+  if(n<5) return perBar+emptyBlock("Not enough settled bets yet","Settle at least 5 bets in this period and this shows your verdict: what's working, what's leaking, and whether it's skill or luck.");
+  const pnl=all.reduce((a,b)=>a+betPnl(b),0), st=all.reduce((a,b)=>a+(+b.stake||0),0), w=all.filter(b=>betOut(b)==="win").length, l=all.filter(b=>betOut(b)==="loss").length, cl=all.map(betClv).filter(x=>x!=null);
+  const kp='<div class="sl-kpis"><div><small>Profit</small><b class="num" style="color:'+(pnl>=0?"var(--good)":"var(--bad)")+'">'+slMoney(pnl)+'</b></div><div><small>ROI</small><b class="num" style="color:'+(pnl>=0?"var(--good)":"var(--bad)")+'">'+(st?(pnl/st*100>0?"+":"")+(pnl/st*100).toFixed(1)+"%":"—")+'</b></div><div><small>Record</small><b class="num">'+w+'–'+l+'</b></div><div><small>Avg CLV'+xp("clv")+'</small><b class="num" style="color:'+(cl.length&&avg(cl)>0?"var(--good)":cl.length?"var(--bad)":"inherit")+'">'+(cl.length?((avg(cl)>0?"+":"")+(avg(cl)*100).toFixed(1)):"—")+'</b><span class="psub">'+(cl.length?cl.length+" bets":"add closing odds")+'</span></div></div>';
+  // skill or luck
+  const ev=all.filter(b=>b.ev!=null), evExp=ev.reduce((a,b)=>a+(+b.stake||0)*b.ev,0), evAct=ev.reduce((a,b)=>a+betPnl(b),0);
+  const top=all.slice().sort((a,b)=>betPnl(b)-betPnl(a)).slice(0,2), topP=top.reduce((a,b)=>a+Math.max(0,betPnl(b)),0);
+  let luck="";
+  if(ev.length>=8){ const d=evAct-evExp, tot=Math.max(1,Math.abs(evExp)+Math.abs(d)), wx=Math.round(Math.abs(evExp)/tot*100);
+    luck='<div class="panel sl-luck"><div class="sl-h"><b>Skill or luck?</b><span class="psub">'+ev.length+' bets with our edge saved at the time</span></div><div class="sl-two"><div><small>Expected from your edge</small><b class="num">'+slMoney(evExp)+'</b></div><div><small>Actual</small><b class="num" style="color:'+(evAct>=0?"var(--good)":"var(--bad)")+'">'+slMoney(evAct)+'</b></div></div><div class="sl-lbar"><i style="width:'+wx+'%"></i><em style="width:'+(100-wx)+'%" class="'+(d>=0?"up":"dn")+'"></em></div><p class="psub"><b>'+slMoney(d)+' '+(d>=0?"above":"below")+' what your edge predicted.</b> '+(d>=0?"Enjoy it, but don't read skill into the extra: it usually evens out.":"Bad luck runs like this are normal; if your CLV is positive, keep going.")+'</p></div>'; }
+  else luck='<div class="panel sl-luck"><div class="sl-h"><b>Skill or luck?</b></div><p class="psub">From now on, bets you log from a player page, the Heat Check or the parlay builder save our grade and edge at that moment ('+ev.length+' so far). After 8, this compares the profit your edge predicted with what you actually made.</p>'+(topP>0&&pnl>0&&topP>pnl*0.5?'<p class="psub"><b>'+slMoney(topP)+' of your profit came from your 2 biggest wins.</b> Without them you\'re at '+slMoney(pnl-topP)+'.</p>':'')+'</div>';
+  // working / leaking
+  const cand=[]; for(const [k] of SL_DIM){ for(const o of slAgg(all,k)) if(o.n>=5&&!/not set|^Other$|^Parlays$/.test(o.k)) cand.push(Object.assign({dim:k},o)); }
+  const seen=new Set(), pickT=(arr)=>{ const out=[]; for(const o of arr){ const key=o.dim+o.k; if(seen.has(key)) continue; if(out.some(x=>x.k===o.k)) continue; seen.add(key); out.push(o); if(out.length===2) break; } return out; };
+  const good=pickT(cand.filter(o=>o.pnl>0&&o.roi>0.05).sort((a,b)=>b.pnl-a.pnl)), bad=pickT(cand.filter(o=>o.pnl<0&&o.roi<-0.05).sort((a,b)=>a.pnl-b.pnl));
+  const dimL=Object.fromEntries(SL_DIM), card=(o,up)=>'<button class="sl-ins '+(up?"up":"dn")+'" data-sldim="'+o.dim+'"><span class="sl-dot"></span><span><b>'+esc(o.k)+'</b>'+(o.n<15?'<em class="sl-small">n='+o.n+' · small</em>':'')+'<span class="num sl-il">'+o.w+'–'+o.l+' · '+slMoney(o.pnl)+' · '+(o.roi>0?"+":"")+(o.roi*100).toFixed(0)+'% ROI'+(o.clv!=null?' · CLV '+(o.clv>0?"+":"")+(o.clv*100).toFixed(1):'')+'</span><span class="psub">'+esc(dimL[o.dim])+' · tap to compare</span></span></button>';
+  const wl=(good.length||bad.length)?'<div class="sl-sec"><h3>What\'s working · what\'s leaking</h3>'+good.map(o=>card(o,1)).join("")+bad.map(o=>card(o,0)).join("")+'</div>':'';
+  // slice table
+  const dim=S.slDim||"mkside", sort=S.slSort||"pnl", rows=slAgg(all,dim).sort((a,b)=>sort==="n"?b.n-a.n:sort==="roi"?b.roi-a.roi:sort==="clv"?((b.clv??-9)-(a.clv??-9)):b.pnl-a.pnl), mx=Math.max(0.01,...rows.map(r=>Math.abs(r.roi)));
+  const F=S.slF||{}, opts=(key,vals,lab)=>'<label class="sl-f"><span>'+lab+'</span><select data-slf="'+key+'"><option value="">Any</option>'+vals.map(v=>'<option'+(F[key]===v?" selected":"")+'>'+esc(v)+'</option>').join("")+'</select></label>';
+  const allS=S.bets.filter(b=>["win","loss","push","cashout"].includes(b.result)), uniq=k=>[...new Set(allS.map(b=>k==="grade"?(b.g||"—"):slDims(b)[k]).filter(Boolean))].sort();
+  const th=(k,lab)=>'<button class="sl-th'+(sort===k?" on":"")+'" data-slsort="'+k+'">'+lab+(sort===k?" ▾":"")+'</button>';
+  const open=S.slOpen;
+  const tbl='<div class="sl-sec" id="slTable"><div class="sl-h"><h3>Slice &amp; compare</h3><span class="psub">bar = ROI · faded = under 6 bets</span></div><div class="sl-gb">'+SL_DIM.map(d=>'<button data-sldim="'+d[0]+'" aria-pressed="'+(dim===d[0])+'">'+d[1]+'</button>').join("")+'</div>'+
+    '<div class="sl-fs">'+opts("type",uniq("type"),"Type")+opts("book",uniq("book"),"Book")+opts("grade",uniq("grade"),"Grade")+'</div>'+
+    (dim==="grade"&&!rows.some(r=>r.k)?'':'')+
+    '<div class="panel sl-tb"><div class="sl-tr sl-thr"><span>'+esc(dimL[dim])+'</span>'+th("n","Bets")+th("pnl","P/L")+th("roi","ROI")+th("clv","CLV")+'</div>'+
+    (rows.length?rows.map(r=>{ const w=Math.round(Math.abs(r.roi)/mx*50), isO=open===dim+"|"+r.k;
+      return '<div class="sl-row'+(r.n<6?" thin":"")+(isO?" open":"")+'"><button class="sl-tr" data-slopen="'+esc(dim+"|"+r.k)+'"><span class="sl-k"><b>'+esc(r.k)+'</b><span class="sl-bar"><i class="'+(r.roi>=0?"up":"dn")+'" style="'+(r.roi>=0?"left:50%":"right:50%")+';width:'+w+'%"></i></span></span><span class="num">'+r.w+'–'+r.l+'</span><span class="num" style="color:'+(r.pnl>=0?"var(--good)":"var(--bad)")+'">'+slMoney(r.pnl).replace(".00","")+'</span><span class="num" style="color:'+(r.roi>=0?"var(--good)":"var(--bad)")+'">'+(r.roi>0?"+":"")+Math.round(r.roi*100)+'%</span><span class="num" style="color:'+(r.clv==null?"inherit":r.clv>0?"var(--good)":"var(--bad)")+'">'+(r.clv==null?"—":(r.clv>0?"+":"")+(r.clv*100).toFixed(1))+'</span></button>'+
+        (isO?'<div class="sl-bets">'+r.bets.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,12).map(b=>'<div class="sl-b"><span class="num">'+esc((b.date||"").slice(5).replace("-","/"))+'</span><span>'+esc(String(b.label).slice(0,60))+'<small> · '+esc(b.book||"")+(b.g?' · grade '+esc(b.g):'')+'</small></span><span class="num" style="color:'+(betPnl(b)>=0?"var(--good)":"var(--bad)")+'">'+slMoney(betPnl(b)).replace(".00","")+'</span></div>').join("")+(r.bets.length>12?'<div class="psub">+ '+(r.bets.length-12)+' more</div>':'')+'</div>':'')+'</div>'; }).join(""):'<div class="psub" style="padding:12px">'+(dim==="grade"?"Grades are saved for bets you log from now on.":"Nothing to group here yet.")+'</div>')+'</div>'+
+    '<p class="psub">'+(dim==="player"||dim==="team"||dim==="side"||dim==="mkside"?"Singles only: parlays don't belong to one player, team or side. ":"")+'Small samples swing hard. Trust a slice once it has 15+ bets and a positive CLV.</p></div>';
+  return perBar+kp+luck+wl+tbl;
+}
+function bindInsights(el){
+  el.querySelectorAll("[data-slper]").forEach(b=>b.onclick=()=>{ S.slPer=b.dataset.slper; renderBets(); });
+  el.querySelectorAll("[data-sldim]").forEach(b=>b.onclick=()=>{ const go=b.classList.contains("sl-ins"); S.slDim=b.dataset.sldim; S.slOpen=null; renderBets(); if(go){ const t=$("slTable"); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); } });
+  el.querySelectorAll("[data-slsort]").forEach(b=>b.onclick=()=>{ S.slSort=b.dataset.slsort; renderBets(); });
+  el.querySelectorAll("[data-slopen]").forEach(b=>b.onclick=()=>{ S.slOpen=S.slOpen===b.dataset.slopen?null:b.dataset.slopen; renderBets(); });
+  el.querySelectorAll("[data-slf]").forEach(x=>x.onchange=()=>{ S.slF=Object.assign({},S.slF||{}); if(x.value) S.slF[x.dataset.slf]=x.value; else delete S.slF[x.dataset.slf]; renderBets(); });
+}
 function renderBets(){
   const el=$("view-bets"); if(!el) return;
   const settled=S.bets.filter(b=>b.result==="win"||b.result==="loss"||b.result==="push"||b.result==="cashout");
@@ -6165,16 +6256,16 @@ function renderBets(){
   const w=settled.filter(b=>b.result==="win"||(b.result==="cashout"&&betPnl(b)>0)).length, l=settled.filter(b=>b.result==="loss"||(b.result==="cashout"&&betPnl(b)<0)).length;
   const clvs=S.bets.map(betClv).filter(x=>x!=null), pb=pendingBet||{};
   const atRisk=open.reduce((s,b)=>s+(+b.stake||0),0);
-  const view=S.betView||(open.length?"active":"settled");
+  const nSet=settled.length, view=S.betView||(open.length?"active":nSet>=5?"insights":"settled");
   const bookOpts=["FanDuel","bet365","DraftKings","Pinnacle","BetMGM","theScore Bet","Caesars","Parlay","Other"];
   const formOpen=S.betFormOpen||!!pendingBet;
   const list=(view==="active"?open:view==="settled"?settled:S.bets);
-  el.innerHTML=
+  el.innerHTML=(view==="insights"?'':
     '<div class="kpis"><div class="panel kpi"><span class="lbl">Active</span><b class="num">'+open.length+'</b><span class="psub">$'+atRisk.toFixed(2)+' in play</span></div>'+
     '<div class="panel kpi"><span class="lbl">Record</span><b class="num">'+w+'–'+l+'</b></div>'+
     '<div class="panel kpi"><span class="lbl">Profit</span><b class="num" style="color:'+(pnl>=0?"var(--good)":"var(--bad)")+'">'+(pnl>=0?"+":"−")+"$"+Math.abs(pnl).toFixed(2)+'</b><span class="psub">'+(staked?((pnl/staked*100).toFixed(1)+"% ROI"):"No settled bets yet")+'</span></div>'+
-    '<div class="panel kpi"><span class="lbl">Avg CLV'+xp("clv")+'</span><b class="num" style="color:'+(clvs.length&&avg(clvs)>0?"var(--good)":"inherit")+'">'+(clvs.length?((avg(clvs)>0?"+":"")+(avg(clvs)*100).toFixed(1)+" pts"):"—")+'</b></div></div>'+
-    '<div class="bk-bar"><div class="hp-seg" role="tablist" aria-label="Bets"><button role="tab" data-bv="active" aria-selected="'+(view==="active")+'">Active <span class="hp-n">'+open.length+'</span></button><button role="tab" data-bv="settled" aria-selected="'+(view==="settled")+'">Settled <span class="hp-n">'+settled.length+'</span></button><button role="tab" data-bv="all" aria-selected="'+(view==="all")+'">All</button></div>'+
+    '<div class="panel kpi"><span class="lbl">Avg CLV'+xp("clv")+'</span><b class="num" style="color:'+(clvs.length&&avg(clvs)>0?"var(--good)":"inherit")+'">'+(clvs.length?((avg(clvs)>0?"+":"")+(avg(clvs)*100).toFixed(1)+" pts"):"—")+'</b></div></div>')+
+    '<div class="bk-bar"><div class="hp-seg" role="tablist" aria-label="Bets"><button role="tab" data-bv="insights" aria-selected="'+(view==="insights")+'">Insights</button><button role="tab" data-bv="active" aria-selected="'+(view==="active")+'">Active <span class="hp-n">'+open.length+'</span></button><button role="tab" data-bv="settled" aria-selected="'+(view==="settled")+'">Settled <span class="hp-n">'+settled.length+'</span></button><button role="tab" data-bv="all" aria-selected="'+(view==="all")+'">All</button></div>'+
       '<div class="bk-bar-r"><button class="btn primary" id="bkNew">'+(formOpen?"✕ Close":"＋ Log a bet")+'</button>'+(S.local?'<button class="btn" id="bkImp">⬆ Import bets</button><input type="file" id="bkImpF" accept=".json,application/json" hidden>':'')+'<button class="btn" data-tool="tend">📊 Tendencies</button><button class="btn" data-tool="record">📈 Our record</button><button class="btn" data-tool="bank">🧭 Bankroll</button></div></div>'+
     (formOpen?'<form class="panel betform" id="betForm"><label style="grid-column:1/-1">Bet<input id="bLabel" required value="'+esc(pb.label||"")+'" placeholder="e.g. Davis Over 11.5 REB"></label>'+
       '<label>Book<select id="bBook">'+bookOpts.map(x=>'<option'+((pb.book||"FanDuel")===x?" selected":"")+'>'+x+'</option>').join("")+'</select></label>'+
@@ -6182,12 +6273,13 @@ function renderBets(){
       '<label>Stake ($)<input id="bStake" required inputmode="decimal" placeholder="10"></label>'+
       '<label>&nbsp;<button class="btn primary" type="submit">Add bet</button></label>'+
       (pb.legs&&pb.legs.length?'<div class="psub" style="grid-column:1/-1">✓ '+pb.legs.length+' leg'+(pb.legs.length>1?"s":"")+' linked, so this bet will track live during games.</div>':'<div class="psub" style="grid-column:1/-1">Tip: log bets from a player page or The Threat and they\'ll track live automatically.</div>')+'</form>':'')+
-    (view!=="active"&&list.length?bkTabs(list):list.length?'<div class="bkgrid">'+list.map(betCardHtml).join("")+'</div>':
+    (view==="insights"?slInsights():view!=="active"&&list.length?bkTabs(list):list.length?'<div class="bkgrid">'+list.map(betCardHtml).join("")+'</div>':
       view==="active"?emptyBlock("No active bets","Log a bet from a player page, The Threat or the button above. Active bets track live during games, leg by leg."):
       emptyBlock("Nothing settled yet","Mark bets as Win, Loss or Push once games finish and your record builds here."))+
     '<div class="tk-head" style="margin-top:28px"><div><h2>Your money</h2></div></div>'+bankCta()+'<button class="recbar hbbar" data-tool="habits"><span class="rb-t"><b>🧠 Stay sharp</b><span class="psub">Habits that keep you out of tilt, and how to handle a good read that lost.</span></span><span class="rb-go">Read ›</span></button>'+
     '<div id="bxTend"></div>';
   el.querySelectorAll("[data-bv]").forEach(b=>b.onclick=()=>{ S.betView=b.dataset.bv; S.betShow=10; renderBets(); });
+  if(view==="insights") bindInsights(el);
   el.querySelectorAll("[data-bf]").forEach(b=>b.onclick=()=>{ S.betFilt=b.dataset.bf; S.betShow=10; renderBets(); });
   const bmo=$("bMore"); if(bmo) bmo.onclick=()=>{ S.betShow=(S.betShow||10)+10; renderBets(); };
   try{ setTimeout(saveBreaks,0); }catch(e){}
@@ -6197,7 +6289,8 @@ function renderBets(){
   const nb=$("bkNew"); if(nb) nb.onclick=()=>{ if(S.betFormOpen||pendingBet){ S.betFormOpen=false; pendingBet=null; } else S.betFormOpen=true; renderBets(); if(S.betFormOpen){ const x=$("bLabel"); if(x) x.focus(); } };
   const f=$("betForm"); if(f) f.onsubmit=async e=>{ e.preventDefault();
     const b={label:$("bLabel").value.trim(),book:$("bBook").value,odds:+$("bOdds").value,stake:+$("bStake").value,result:"open",date:(pb&&pb.date)||S.date,createdAt:new Date().toISOString()};
-    if(pb.legs&&pb.legs.length) b.legs=pb.legs.map(l=>{ const p=S.players.find(x=>x.pid===l.pid); const e=p?edgeChips(p,l.m,+l.line,l.side||"over"):null; return e?Object.assign({},l,{e}):l; });
+    if(pb.legs&&pb.legs.length) b.legs=pb.legs.map(l=>{ const p=S.players.find(x=>x.pid===l.pid); const e=p?edgeChips(p,l.m,+l.line,l.side||"over"):null; const o=Object.assign({},l); if(e) o.e=e; if(p){ o.team=p.team; try{ const sp=sideProb(p,l.m,+l.line,l.side||"over"); if(sp&&sp.est!=null){ o.q=Math.round(sp.est*1000)/1000; o.g=gradeOf(sp.est); } }catch(_){} } return o; });
+    try{ if(b.legs&&b.legs.length&&b.legs.every(l=>l.q!=null)){ const q=b.legs.reduce((a,l)=>a*l.q,1); b.q=Math.round(q*1000)/1000; b.ev=Math.round((q*dec(b.odds)-1)*1000)/1000; b.g=b.legs.length===1?b.legs[0].g:gradeOf(Math.pow(q,1/b.legs.length)); } }catch(_){}
     if(!b.label||isNaN(b.odds)||!b.odds||isNaN(b.stake)){toast("Add the bet, odds and stake.");return;}
     S.betFormOpen=false; S.betView="active";
     if(S.local){ b.id="b"+Date.now(); S.bets=[b].concat(S.bets); localSet("bets",S.bets); pendingBet=null; toast("Bet saved in this browser"); renderBets(); return; }
